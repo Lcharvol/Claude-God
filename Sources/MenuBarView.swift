@@ -93,6 +93,10 @@ struct MenuBarView: View {
                         timelineView
                     } else if manager.selectedTab == .roi {
                         roiView
+                    } else if manager.selectedTab == .api {
+                        APISpendTabView(spend: manager.apiSpendManager) {
+                            manager.showSettings = true
+                        }
                     } else if manager.selectedTab == .extensions {
                         extensionsView
                     } else if manager.isLoading && manager.lastRefresh == nil {
@@ -349,12 +353,17 @@ struct MenuBarView: View {
                 }
             }
             .keyboardShortcut("4", modifiers: .command)
+            SHTab(label: "API", isActive: manager.selectedTab == .api) {
+                manager.selectedTab = .api
+                manager.apiSpendManager.refreshIfStale()
+            }
+            .keyboardShortcut("5", modifiers: .command)
             SHTab(label: "Extensions", isActive: manager.selectedTab == .extensions) {
                 manager.selectedTab = .extensions
                 manager.memoryManager.refresh()
                 manager.pluginManager.refresh()
             }
-            .keyboardShortcut("5", modifiers: .command)
+            .keyboardShortcut("6", modifiers: .command)
         }
         .padding(2)
         .background(
@@ -788,6 +797,9 @@ struct MenuBarView: View {
                 }
             }
 
+            // API key spend (Admin API key)
+            AdminKeySettingsCard(spend: manager.apiSpendManager)
+
             // Integrations
             SHCard {
                 integrationsSection
@@ -826,7 +838,7 @@ struct MenuBarView: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Text("⌥⌘C Toggle · ⌘R Refresh · ⌘1 Usage · ⌘2 Analytics · ⌘3 Timeline · ⌘4 ROI")
+                        Text("⌥⌘C Toggle · ⌘R Refresh · ⌘1 Usage · ⌘2 Analytics · ⌘3 Timeline · ⌘4 ROI · ⌘5 API")
                             .shFont(11, design: .monospaced)
                             .foregroundColor(.secondary.opacity(0.6))
                     }

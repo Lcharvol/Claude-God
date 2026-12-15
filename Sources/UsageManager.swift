@@ -1140,32 +1140,16 @@ class UsageManager: ObservableObject {
         let since = cal.date(byAdding: .day, value: -days, to: Date()) ?? Date()
         let allSessions = SessionAnalyzer.allSessions(since: since)
 
-        // Sort sessions by start time for binary-search-based matching
-        let sortedSessions = allSessions.sorted { $0.startTime < $1.startTime }
-        let sessionStarts = sortedSessions.map(\.startTime)
+        // Assisted windows (session.start...session.end+2h) grouped by repository root
+        let windowsByRoot: [String: [ClosedRange<Date>]] = allSessions.reduce(into: [:]) { acc, session in
+            guard let root = gitRoots[session.directoryName] else { return }
+            let windowEnd = max(session.startTime, session.endTime).addingTimeInterval(assistedWindowSeconds)
+            acc[root, default: []].append(session.startTime...windowEnd)
+        }
 
-        // A commit is assisted if it falls within session.start...session.end+2h for the same project
+        // A commit is assisted if it falls within a session window of the same repository
         let assistedCommits = allCommits.filter { commit in
-            // Binary search: find first session that could overlap (startTime <= commit.date)
-            // Sessions are sorted by startTime — find rightmost session starting <= commit.date
-            var lo = 0, hi = sessionStarts.count
-            while lo < hi {
-                let mid = (lo + hi) / 2
-                if sessionStarts[mid] <= commit.date { lo = mid + 1 } else { hi = mid }
-            }
-            // Check sessions in a window around the insertion point
-            let searchStart = max(0, lo - sortedSessions.count) // check all before (could have long windows)
-            let searchEnd = min(sortedSessions.count, lo + 1)
-            for i in (0..<searchEnd).reversed() {
-                let session = sortedSessions[i]
-                // Early exit: if session ended+window is before commit, no earlier session can match either
-                let windowEnd = session.endTime.addingTimeInterval(assistedWindowSeconds)
-                if windowEnd < commit.date { break }
-                if commit.date >= session.startTime && gitRoots[session.directoryName] == commit.projectPath {
-                    return true
-                }
-            }
-            return false
+            windowsByRoot[commit.projectPath]?.contains { $0.contains(commit.date) } ?? false
         }
 
         let totalCost = allSessions.reduce(0.0) { $0 + $1.cost }

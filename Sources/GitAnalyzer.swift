@@ -65,11 +65,25 @@ enum GitAnalyzer {
         }
     }
 
-    /// Get the user's git email for filtering commits
-    static func userEmail(in repoPath: String) -> String? {
+    /// Shortest user.name used as an author pattern; shorter names match too many people.
+    private static let minimumAuthorNameLength = 6
+
+    /// Patterns identifying the user's commits: configured emails and names, repo and global.
+    /// Names are included because the same person commits under several emails
+    /// (work, personal, GitHub squash merges), while the name usually stays the same.
+    static func authorPatterns(in repoPath: String) -> [String] {
+        let emails = ["user.email", "--global user.email"].compactMap { gitConfigValue($0, in: repoPath) }
+        let names = ["user.name", "--global user.name"]
+            .compactMap { gitConfigValue($0, in: repoPath) }
+            .filter { $0.count >= minimumAuthorNameLength }
+        return Array(Set(emails + names)).sorted()
+    }
+
+    /// Value of a git config key ("user.email", or "--global user.email") as seen from a repo
+    private static func gitConfigValue(_ key: String, in repoPath: String) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-C", repoPath, "config", "user.email"]
+        process.arguments = ["-C", repoPath, "config"] + key.split(separator: " ").map(String.init)
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = Pipe()
@@ -78,8 +92,11 @@ enum GitAnalyzer {
             process.waitUntilExit()
             guard process.terminationStatus == 0 else { return nil }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return String(data: data, encoding: .utf8)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .flatMap { $0.isEmpty ? nil : $0 }
         } catch {
+            print("[ClaudeGod] git config \(key) failed for \(repoPath): \(error)")
             return nil
         }
     }
@@ -144,8 +161,9 @@ enum GitAnalyzer {
 
     /// Parse git log for a repository over the last N days
     static func commits(in repoPath: String, sinceDaysAgo days: Int = 30) -> [GitCommit] {
-        guard let email = userEmail(in: repoPath) else {
-            Log.warn("Could not get git email for \(repoPath)")
+        let authors = authorPatterns(in: repoPath)
+        guard !authors.isEmpty else {
+            Log.warn("Could not get git user.email or user.name for \(repoPath)")
             return []
         }
 
@@ -153,7 +171,10 @@ enum GitAnalyzer {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         process.arguments = [
             "-C", repoPath, "log",
-            "--author=\(email)",
+            "--all", // include worktree branches that aren't merged into HEAD yet
+            "--fixed-strings" // emails and names contain regex metacharacters (".", "+")
+        ] + authors.map { "--author=\($0)" } // repeated --author flags are OR-ed
+        + [
             "--since=\(days) days ago",
             "--format=COMMIT_START%H|%aI|%s",
             "--numstat"
@@ -223,8 +244,8 @@ enum GitAnalyzer {
         return commits
     }
 
-    /// Map each Claude projects directory name to the git root of the path it encodes.
-    /// Directories that don't decode to an existing path or aren't in a git repo are omitted.
+    /// Map each Claude projects directory name to the main repository root of the path it encodes.
+    /// Directories that don't resolve to an existing path or aren't in a git repo are omitted.
     static func gitRootsByDirectory() -> [String: String] {
         let fm = FileManager.default
         guard let projectDirs = try? fm.contentsOfDirectory(
@@ -237,18 +258,88 @@ enum GitAnalyzer {
 
         let pairs = projectDirs.compactMap { projectDir -> (String, String)? in
             let dirName = projectDir.lastPathComponent
-            guard let path = actualPath(from: dirName),
-                  fm.fileExists(atPath: path),
-                  let root = gitRoot(for: path)
+            let candidate = recordedWorkingDirectory(in: projectDir) ?? actualPath(from: dirName)
+            guard let path = candidate.flatMap({ existingPath(for: $0, fm: fm) }),
+                  let root = repositoryRoot(for: path)
             else { return nil }
             return (dirName, root)
         }
         return Dictionary(pairs, uniquingKeysWith: { first, _ in first })
     }
 
+    private static let worktreesMarker = "/.claude/worktrees/"
+    private static let cwdHeadBytes = 64 * 1024
+
+    /// The working directory Claude Code recorded in a session file of this project directory.
+    /// The encoded directory name can't be decoded reliably: "/" and "." both become "-",
+    /// so "/repo/.claude/worktrees/x" turns into "-repo--claude-worktrees-x".
+    static func recordedWorkingDirectory(in projectDir: URL) -> String? {
+        let fm = FileManager.default
+        guard let sessionFile = (try? fm.contentsOfDirectory(at: projectDir, includingPropertiesForKeys: nil))?
+            .first(where: { $0.pathExtension == "jsonl" }),
+              let handle = try? FileHandle(forReadingFrom: sessionFile)
+        else { return nil }
+        defer { try? handle.close() }
+        let head = handle.readData(ofLength: cwdHeadBytes)
+        return String(data: head, encoding: .utf8).flatMap(workingDirectory(inJSONL:))
+    }
+
+    /// First `"cwd"` value found in JSONL text.
+    static func workingDirectory(inJSONL text: String) -> String? {
+        guard let match = text.range(of: #""cwd":"[^"]+""#, options: .regularExpression) else { return nil }
+        return String(text[match])
+            .dropFirst(#""cwd":""#.count)
+            .dropLast()
+            .replacingOccurrences(of: #"\/"#, with: "/")
+    }
+
+    /// The path itself if it exists; for a removed Claude Code worktree, the repository it belonged to.
+    static func existingPath(for path: String, fm: FileManager) -> String? {
+        if fm.fileExists(atPath: path) { return path }
+        guard let marker = path.range(of: worktreesMarker) else { return nil }
+        let parent = String(path[..<marker.lowerBound])
+        return fm.fileExists(atPath: parent) ? parent : nil
+    }
+
+    /// Root of the main working tree, so every worktree of a repository shares one root
+    /// (`--show-toplevel` would return each worktree's own directory).
+    static func repositoryRoot(for path: String) -> String? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = ["-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = Pipe()
+        do {
+            try process.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0,
+                  let commonDir = String(data: data, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                  !commonDir.isEmpty
+            else { return nil }
+            let commonURL = URL(fileURLWithPath: commonDir)
+            // Non-standard layouts (bare repos, submodules) fall back to the worktree's top level
+            return commonURL.lastPathComponent == ".git"
+                ? commonURL.deletingLastPathComponent().standardizedFileURL.path
+                : gitRoot(for: path)
+        } catch {
+            print("[ClaudeGod] git rev-parse failed for \(path): \(error)")
+            return nil
+        }
+    }
+
     /// Fetch commits from each distinct git root
     static func commits(inRoots roots: Set<String>, sinceDaysAgo days: Int = 30) -> [GitCommit] {
-        roots.flatMap { commits(in: $0, sinceDaysAgo: days) }
+        roots.flatMap { uniqueCommits(commits(in: $0, sinceDaysAgo: days)) }
+    }
+
+    /// Drop rebased/cherry-picked copies, which `--all` lists once per branch.
+    /// They keep the author date and subject but get a new hash.
+    static func uniqueCommits(_ commits: [GitCommit]) -> [GitCommit] {
+        let groups = Dictionary(grouping: commits) { "\($0.projectPath)|\($0.date.timeIntervalSince1970)|\($0.message)" }
+        return groups.values.compactMap(\.first).sorted { $0.date > $1.date }
     }
 
     /// Fetch commits from all known Claude project directories

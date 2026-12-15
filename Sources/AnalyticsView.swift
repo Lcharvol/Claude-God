@@ -19,6 +19,10 @@ struct AnalyticsView: View {
             emptyState
         } else {
             VStack(alignment: .leading, spacing: 14) {
+                if let notice = Self.billedElsewhereNotice(manager.displayedBilledElsewhere,
+                                                           provider: manager.selectedProvider) {
+                    NoticeBanner(icon: "arrow.triangle.branch", text: notice, tint: .secondary)
+                }
                 hero
                 metricTiles
                 budgetSection
@@ -38,6 +42,17 @@ struct AnalyticsView: View {
     }
 
     // MARK: - Pure helpers
+
+    /// Says how much of the figures below another vendor billed, so they aren't
+    /// read as use of the provider's plan. nil when everything went through the plan.
+    static func billedElsewhereNotice(_ routes: [LocalUsageSummary.RouteLine],
+                                      provider: ProviderID) -> String? {
+        guard !routes.isEmpty else { return nil }
+        let total = routes.map(\.cost).reduce(0, +)
+        let vendors = ListFormatter.localizedString(byJoining: routes.map(\.route))
+        return "\(Format.costCompact(total)) of this \(provider.cliName) usage went through \(vendors). "
+            + "That provider bills it, and it doesn't count against your \(provider.displayName) limits."
+    }
 
     /// Each model's share of total cost, 0...1, for the stacked split bar.
     static func costShares(_ models: [ModelUsage]) -> [(model: ModelUsage, share: Double)] {

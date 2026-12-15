@@ -108,9 +108,20 @@ struct ProviderUsageView: View {
         .accessibilityLabel("\(provider.displayName) \(quota.label), \(Int(quota.utilization)) percent used")
     }
 
+    @ViewBuilder
     private func localUsageSection(_ usage: LocalUsageSummary) -> some View {
+        if usage.monthTokens > 0 {
+            planUsageSection(usage)
+        }
+        if !usage.billedElsewhere.isEmpty {
+            billedElsewhereSection(usage.billedElsewhere)
+        }
+    }
+
+    /// Calls that went through the subscription, priced at API rates.
+    private func planUsageSection(_ usage: LocalUsageSummary) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "API-equivalent spend", trailing: "from \(provider.cliName) logs")
+            SectionHeader(title: "API-equivalent spend", trailing: "on your \(provider.displayName) plan")
             MetricTileRow {
                 MetricTile(label: "Today", value: Format.cost(usage.todayCost),
                            footnote: "\(Format.tokens(usage.todayTokens)) tokens")
@@ -126,6 +137,30 @@ struct ProviderUsageView: View {
                 }
             }
         }
+    }
+
+    /// Calls the CLI sent through another vendor (e.g. Amazon Bedrock): that
+    /// vendor bills them and they don't count against this plan's limits.
+    private func billedElsewhereSection(_ routes: [LocalUsageSummary.RouteLine]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "Billed elsewhere", trailing: "30 days")
+            InsetGroup {
+                ForEach(Array(routes.enumerated()), id: \.element.id) { index, route in
+                    if index > 0 { GroupDivider() }
+                    InfoRow(icon: "arrow.triangle.branch", title: "Via \(route.route)",
+                            value: Format.cost(route.cost))
+                }
+            }
+            Text(Self.billedElsewhereNote(provider: provider))
+                .shFont(10)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    static func billedElsewhereNote(provider: ProviderID) -> String {
+        "\(provider.cliName) calls sent through another provider. They don't use your "
+            + "\(provider.displayName) limits, and that provider bills them. Estimated at list prices."
     }
 }
 

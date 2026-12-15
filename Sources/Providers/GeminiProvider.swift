@@ -268,7 +268,10 @@ enum GeminiLogParser {
                                   topic: topic,
                                   inputTokens: tokens.input ?? 0,
                                   cachedInputTokens: tokens.cached ?? 0,
-                                  outputTokens: output)
+                                  outputTokens: output,
+                                  // The chats don't record the auth mode, and the current setting
+                                  // may not be the one they ran under: count them as the plan's.
+                                  billedVia: nil)
             }
     }
 

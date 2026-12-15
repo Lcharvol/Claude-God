@@ -65,11 +65,25 @@ enum GitAnalyzer {
         }
     }
 
-    /// Get the user's git email for filtering commits
-    static func userEmail(in repoPath: String) -> String? {
+    /// Shortest user.name used as an author pattern; shorter names match too many people.
+    private static let minimumAuthorNameLength = 6
+
+    /// Patterns identifying the user's commits: configured emails and names, repo and global.
+    /// Names are included because the same person commits under several emails
+    /// (work, personal, GitHub squash merges), while the name usually stays the same.
+    static func authorPatterns(in repoPath: String) -> [String] {
+        let emails = ["user.email", "--global user.email"].compactMap { gitConfigValue($0, in: repoPath) }
+        let names = ["user.name", "--global user.name"]
+            .compactMap { gitConfigValue($0, in: repoPath) }
+            .filter { $0.count >= minimumAuthorNameLength }
+        return Array(Set(emails + names)).sorted()
+    }
+
+    /// Value of a git config key ("user.email", or "--global user.email") as seen from a repo
+    private static func gitConfigValue(_ key: String, in repoPath: String) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-C", repoPath, "config", "user.email"]
+        process.arguments = ["-C", repoPath, "config"] + key.split(separator: " ").map(String.init)
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = Pipe()
@@ -78,8 +92,11 @@ enum GitAnalyzer {
             process.waitUntilExit()
             guard process.terminationStatus == 0 else { return nil }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return String(data: data, encoding: .utf8)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .flatMap { $0.isEmpty ? nil : $0 }
         } catch {
+            print("[ClaudeGod] git config \(key) failed for \(repoPath): \(error)")
             return nil
         }
     }
@@ -144,8 +161,9 @@ enum GitAnalyzer {
 
     /// Parse git log for a repository over the last N days
     static func commits(in repoPath: String, sinceDaysAgo days: Int = 30) -> [GitCommit] {
-        guard let email = userEmail(in: repoPath) else {
-            Log.warn("Could not get git email for \(repoPath)")
+        let authors = authorPatterns(in: repoPath)
+        guard !authors.isEmpty else {
+            Log.warn("Could not get git user.email or user.name for \(repoPath)")
             return []
         }
 
@@ -154,7 +172,9 @@ enum GitAnalyzer {
         process.arguments = [
             "-C", repoPath, "log",
             "--all", // include worktree branches that aren't merged into HEAD yet
-            "--author=\(email)",
+            "--fixed-strings" // emails and names contain regex metacharacters (".", "+")
+        ] + authors.map { "--author=\($0)" } // repeated --author flags are OR-ed
+        + [
             "--since=\(days) days ago",
             "--format=COMMIT_START%H|%aI|%s",
             "--numstat"

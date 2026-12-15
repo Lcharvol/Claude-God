@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.30.0] - 2026-12-15
+
+### Added
+- **ChatGPT and Gemini subscriptions alongside Claude** — the app only knew about claude.ai plans, so anyone also paying for ChatGPT (via the Codex CLI) or Gemini (via the Gemini CLI) had to check those limits elsewhere. Both are now read from the CLIs' own sign-ins (`~/.codex/auth.json`, `~/.gemini/oauth_creds.json`), read-only: the app never refreshes their tokens, so it can't sign the CLIs out. Each can be turned off under Settings → "Other subscriptions". If you only use ChatGPT or Gemini, the app now works without a Claude account [#64](https://github.com/Lcharvol/Claude-God/pull/64):
+  - **Usage**: a provider switch shows each subscription's limits. ChatGPT has the 5-hour and weekly windows, extra limits and credits. Gemini has the lowest remaining quota per model. Their limits also feed notifications, custom alerts and the menu bar ring options, labeled "GPT · …" and "Gemini · …"
+  - **Analytics** and **Timeline**: cost, tokens, sessions with topics, and the day strip, from the CLIs' local logs (`~/.codex/sessions`, `~/.gemini/tmp`), priced at API rates as an "API-equivalent" figure
+  - **ROI**: cost per assisted commit for Codex and Gemini sessions, matched to repositories through each session's working directory
+  - **API**: spend per **OpenAI** API key from the organization Costs API, with an OpenAI Admin key (`sk-admin-…`) under Settings → "API key spend · OpenAI". Keys are named after their project. Gemini API costs live in Google Cloud Billing, which has no comparable API, so the tab explains where to find them
+  - **Desktop widget**: shows every tracked subscription, one row per provider when several are active
+
+### Changed
+- The widget's display name is now "AI Quotas"
+- When Google refuses quota access for a Gemini plan (reported for personal, AI Pro and Ultra accounts), the app says so instead of showing a raw error
+
+### Known limitations
+- Codex logs older than 7 days are compressed by the CLI and are not read, so ChatGPT history covers the last week
+- Gemini sessions are matched to repositories through an undocumented CLI file, so Gemini's ROI may stay empty
+
 ## [2.29.1] - 2026-12-15
 
 ### Fixed

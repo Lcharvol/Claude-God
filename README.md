@@ -67,7 +67,8 @@
 | | Compact mode | Minimal UI showing just percentages |
 | | Notifications | Alert when usage exceeds configurable threshold |
 | | Launch at login | Start automatically with macOS |
-| **API** | Spend per API key | Today / 7d / 30d spend, daily chart and per-key breakdown via an Admin API key |
+| **Providers** | ChatGPT & Gemini | Limits, analytics, timeline and ROI for the Codex and Gemini CLIs, next to Claude |
+| **API** | Spend per API key | Today / 7d / 30d spend, daily chart and per-key breakdown for Anthropic and OpenAI, via an Admin key |
 | **Extensions** | Plugin marketplace | Browse, search, and install Claude Code plugins directly from the app |
 | | Category filter | Filter plugins by category (Development, Productivity, Database, etc.) |
 | | Install counts | See plugin popularity with download stats |
@@ -167,6 +168,10 @@ git tag v2.8.0 && git push origin v2.8.0
 ```
 
 ## Changelog
+
+### v2.30.0
+- **Added**: ChatGPT (Codex CLI) and Gemini (Gemini CLI) subscriptions next to Claude — limits, analytics, timeline, ROI and the widget all switch between providers, and the app works without a Claude account [#64](https://github.com/Lcharvol/Claude-God/pull/64)
+- **Added**: API spend per OpenAI API key, with an OpenAI Admin key [#64](https://github.com/Lcharvol/Claude-God/pull/64)
 
 ### v2.29.1
 - **Fixed**: Plugins no longer read "0 installs" when Claude Code hasn't cached install counts, and the ROI "Lines changed" tile groups digits ([#63](https://github.com/Lcharvol/Claude-God/pull/63))

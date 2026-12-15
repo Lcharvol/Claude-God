@@ -168,6 +168,9 @@ git tag v2.8.0 && git push origin v2.8.0
 
 ## Changelog
 
+### v2.29.1
+- **Fixed**: Plugins no longer read "0 installs" when Claude Code hasn't cached install counts, and the ROI "Lines changed" tile groups digits ([#63](https://github.com/Lcharvol/Claude-God/pull/63))
+
 ### v2.29.0
 - **Changed**: Redesigned popover — a left icon rail replaces the text tabs, and each tab leads with one big number (session ring, 30-day spend, day spend, cost per commit, API spend) above grouped rows. Settings are regrouped into seven sections ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
 - **Changed**: The popover uses the accent color while usage is healthy and orange/red only when it needs attention; the menu bar ring keeps green/orange/red ([#62](https://github.com/Lcharvol/Claude-God/pull/62))

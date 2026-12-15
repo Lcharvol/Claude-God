@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.29.1] - 2026-12-15
+
+### Fixed
+- **Every plugin read "0 installs"** — when Claude Code hasn't cached install counts, the Extensions tab showed 0 for each plugin, which looked like nobody used them. The count is now left out when it is unknown ([#63](https://github.com/Lcharvol/Claude-God/pull/63))
+- The ROI tab's **Lines changed** tile showed a raw number (`15587`) while the project rows below used grouped digits; it now groups digits too ([#63](https://github.com/Lcharvol/Claude-God/pull/63))
+
 ## [2.29.0] - 2026-12-15
 
 ### Changed

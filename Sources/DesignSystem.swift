@@ -515,14 +515,26 @@ struct MetricTile: View {
                     .lineLimit(1)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
+        // Fill the row's height so tiles with and without a footnote line up;
+        // wrap rows of tiles in `MetricTileRow`.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
                 .fill(Theme.groupFill)
         )
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Row of `MetricTile`s sized to the tallest one.
+struct MetricTileRow<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 6) { content }
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

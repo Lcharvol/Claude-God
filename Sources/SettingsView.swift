@@ -171,14 +171,16 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 6) {
             SectionHeader(title: "Menu bar")
             InsetGroup {
-                StackedSettingRow(title: "Show", footnote: manager.menuBarDisplayMode.description) {
+                // Six modes don't fit a segmented control in the popover width.
+                SettingRow(title: "Show", subtitle: "Preview: \(manager.menuBarDisplayMode.description)") {
                     Picker("Display", selection: $manager.menuBarDisplayMode) {
                         ForEach(MenuBarDisplayMode.allCases) { mode in
                             Text(mode.label).tag(mode)
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
+                    .fixedSize()
                 }
                 GroupDivider()
                 ToggleRow(

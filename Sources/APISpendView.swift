@@ -101,7 +101,7 @@ struct APISpendTabView: View {
     private func content(_ summary: APISpend.Summary) -> some View {
         hero(summary)
 
-        HStack(spacing: 6) {
+        MetricTileRow {
             MetricTile(label: "Today", value: APISpendFormat.cost(summary.today), footnote: "so far")
             MetricTile(label: "7 days", value: APISpendFormat.cost(summary.week))
             MetricTile(label: "Daily average", value: APISpendFormat.cost(Self.dailyAverage(summary)))

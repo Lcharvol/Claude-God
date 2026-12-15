@@ -136,7 +136,7 @@ struct AnalyticsView: View {
     // MARK: - Metric tiles
 
     private var metricTiles: some View {
-        HStack(spacing: 6) {
+        MetricTileRow {
             MetricTile(
                 label: "Today",
                 value: Format.costCompact(manager.todayStats.totalCost),
@@ -276,7 +276,7 @@ struct AnalyticsView: View {
                 title: "Efficiency",
                 trailing: abs(trend) > 0.001 ? "Cost per msg \(trend > 0 ? "rising" : "falling")" : nil
             )
-            HStack(spacing: 6) {
+            MetricTileRow {
                 MetricTile(label: "Per message", value: Format.cost(efficiency.costPerMessage))
                 MetricTile(label: "Per minute", value: Format.cost(costPerMinute))
                 MetricTile(label: "Cache hits", value: String(format: "%.0f%%", efficiency.cacheHitRate))

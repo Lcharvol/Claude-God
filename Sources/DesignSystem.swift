@@ -52,6 +52,15 @@ enum Theme {
     static let groupRadius: CGFloat = 10
 
     static let sidebarWidth: CGFloat = 48
+
+    /// One stable color per model family, used by every chart and legend.
+    static func modelColor(_ model: String) -> Color {
+        let name = model.lowercased()
+        if name.contains("opus") { return accent }
+        if name.contains("sonnet") { return .blue }
+        if name.contains("haiku") { return .teal }
+        return .gray
+    }
     static let contentPadding: CGFloat = 14
 }
 
@@ -83,6 +92,20 @@ enum Format {
     static func cost(_ cost: Double) -> String {
         if cost >= 0.01 { return String(format: "$%.2f", cost) }
         return String(format: "$%.3f", cost)
+    }
+
+    /// Compact cost for tight layouts: fewer decimals as the amount grows.
+    static func costCompact(_ cost: Double) -> String {
+        if cost >= 1000 { return String(format: "$%.0f", cost) }
+        if cost >= 100 { return String(format: "$%.1f", cost) }
+        if cost >= 0.01 { return String(format: "$%.2f", cost) }
+        return String(format: "$%.3f", cost)
+    }
+
+    static func tokens(_ count: Int) -> String {
+        if count >= 1_000_000 { return String(format: "%.1fM", Double(count) / 1_000_000) }
+        if count >= 1_000 { return String(format: "%.1fK", Double(count) / 1_000) }
+        return "\(count)"
     }
 
     /// "in 2h 14m", "in 3d 4h", "now" — time left until `date`, relative to `now`.
@@ -483,5 +506,43 @@ struct SidebarButton: View {
         .help(label)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+}
+
+// MARK: Metric tile
+
+/// Small borderless number tile: caption above, value below, optional footnote.
+struct MetricTile: View {
+    let label: String
+    let value: String
+    var footnote: String? = nil
+    var valueTint: Color = .primary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .shFont(10, weight: .medium)
+                .foregroundColor(.secondary)
+            Text(value)
+                .shFont(15, weight: .semibold, design: .rounded)
+                .foregroundColor(valueTint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .contentTransition(.numericText())
+            if let footnote {
+                Text(footnote)
+                    .shFont(10)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
+                .fill(Theme.groupFill)
+        )
+        .accessibilityElement(children: .combine)
     }
 }

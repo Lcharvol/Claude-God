@@ -148,8 +148,8 @@ struct SHCard<Content: View>: View {
         content
             .padding(10)
             .background(
-                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                    .strokeBorder(Theme.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
+                    .fill(Theme.groupFill)
             )
     }
 }
@@ -163,7 +163,7 @@ struct SHLabel: View {
     var body: some View {
         Text(text)
             .shFont(11, weight: .semibold)
-            .foregroundColor(.primary.opacity(0.7))
+            .foregroundColor(.secondary)
     }
 }
 
@@ -319,35 +319,14 @@ struct SHButton: View {
 
 // MARK: Stat Card
 
+/// Legacy name kept for screens not yet migrated; renders as a `MetricTile`.
 struct SHStatCard: View {
     let label: String
     let value: String
     var sub: String = ""
 
     var body: some View {
-        VStack(spacing: 3) {
-            Text(label)
-                .shFont(11, weight: .medium)
-                .foregroundColor(.secondary)
-                .textCase(.uppercase)
-            Text(value)
-                .shFont(14, weight: .bold, design: .monospaced)
-                .contentTransition(.numericText())
-                .animation(.easeOut(duration: 0.3), value: value)
-            if !sub.isEmpty {
-                Text(sub)
-                    .shFont(11)
-                    .foregroundColor(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .strokeBorder(Theme.border, lineWidth: 1)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): \(value)" + (sub.isEmpty ? "" : ", \(sub)"))
+        MetricTile(label: label, value: value, footnote: sub.isEmpty ? nil : sub)
     }
 }
 
@@ -601,5 +580,144 @@ struct MessageState: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, verticalPadding)
+    }
+}
+
+// MARK: Segmented tabs
+
+/// Full-width segmented switcher for sub-sections inside a screen.
+struct SegmentedTabs<Option: Hashable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let label: (Option) -> String
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { option in
+                let isSelected = option == selection
+                Button {
+                    selection = option
+                } label: {
+                    Text(label(option))
+                        .shFont(11, weight: isSelected ? .semibold : .medium)
+                        .foregroundColor(isSelected ? .primary : .secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isSelected ? Color(nsColor: .controlBackgroundColor) : Color.clear)
+                                .shadow(color: isSelected ? Color.black.opacity(0.08) : .clear, radius: 1, y: 1)
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Theme.groupFill)
+        )
+    }
+}
+
+// MARK: Search field
+
+struct SearchField: View {
+    let placeholder: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .shFont(11)
+                .foregroundColor(.secondary)
+            TextField(placeholder, text: $text)
+                .shFont(12)
+                .textFieldStyle(.plain)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .shFont(11)
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Clear search")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Theme.groupFill)
+        )
+    }
+}
+
+// MARK: Filter chip
+
+struct FilterChip: View {
+    let label: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .shFont(11, weight: isSelected ? .semibold : .regular)
+                .foregroundColor(isSelected ? Theme.accent : .secondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(isSelected ? Theme.accentMuted : Theme.groupFill))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: Plugin icon tile
+
+/// Rounded square holding a plugin's SF Symbol; accent-tinted when highlighted.
+struct PluginIconTile: View {
+    let icon: String
+    var isHighlighted: Bool = false
+    var size: CGFloat = 30
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(isHighlighted ? Theme.accentMuted : Theme.muted)
+            .frame(width: size, height: size)
+            .overlay(
+                Image(systemName: icon)
+                    .shFont(size * 0.45, weight: .medium)
+                    .foregroundColor(isHighlighted ? Theme.accent : .secondary)
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Back button
+
+/// "‹ Title" link for drill-down screens.
+struct BackButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: "chevron.left")
+                    .shFont(11, weight: .semibold)
+                Text(title)
+                    .shFont(12, weight: .medium)
+            }
+            .foregroundColor(Theme.accent)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.cancelAction)
     }
 }

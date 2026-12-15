@@ -151,6 +151,7 @@ struct MenuBarView: View {
         .onAppear {
             manager.refreshIfStale()
             manager.refreshStatsIfStale()
+            manager.checkForUpdatesIfDue()
         }
     }
 

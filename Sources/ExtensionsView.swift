@@ -120,7 +120,7 @@ struct ExtensionsView: View {
                 ProgressView()
                 Text("Loading memories...")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
             .frame(maxWidth: .infinity, minHeight: 200)
         } else {
@@ -135,11 +135,11 @@ struct ExtensionsView: View {
                 .foregroundColor(Theme.accent)
 
             Text("claude-mem not installed")
-                .shFont(13, weight: .semibold)
+                .shFont(13, weight: .medium)
 
             Text("Install the claude-mem plugin to give Claude persistent memory across sessions.")
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 8)
 
@@ -153,7 +153,7 @@ struct ExtensionsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.primary.opacity(0.03))
+                                .fill(Theme.ink.opacity(0.03))
                         )
                     Text("/plugin install claude-mem")
                         .shFont(11.5, design: .monospaced)
@@ -162,11 +162,11 @@ struct ExtensionsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.primary.opacity(0.03))
+                                .fill(Theme.ink.opacity(0.03))
                         )
                     Text("Then restart Claude Code.")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
 
@@ -233,7 +233,7 @@ struct ExtensionsView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
@@ -247,7 +247,7 @@ struct ExtensionsView: View {
                     } else {
                         Image(systemName: "arrow.clockwise")
                             .shFont(11)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                     }
                 }
                 .buttonStyle(.plain)
@@ -324,10 +324,10 @@ struct ExtensionsView: View {
             VStack(spacing: 8) {
                 Image(systemName: "tray")
                     .shFont(20)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 Text("No memories found")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
             .frame(maxWidth: .infinity, minHeight: 100)
         } else {
@@ -338,7 +338,7 @@ struct ExtensionsView: View {
                 if manager.memoryManager.memories.count > 30 {
                     Text("\(manager.memoryManager.memories.count - 30) more...")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -352,7 +352,7 @@ struct ExtensionsView: View {
                 HStack(spacing: 4) {
                     // Type badge
                     Text(memory.type.uppercased())
-                        .shFont(11, weight: .bold, design: .monospaced)
+                        .shFont(11, weight: .medium, design: .monospaced)
                         .foregroundColor(Theme.accent)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
@@ -363,13 +363,13 @@ struct ExtensionsView: View {
 
                     if let title = memory.title {
                         Text(title)
-                            .shFont(11, weight: .semibold)
+                            .shFont(11, weight: .medium)
                             .lineLimit(1)
                     }
                     Spacer()
                     Text(memory.createdAt.formatted(date: .abbreviated, time: .omitted))
                         .shFont(11, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
 
                     // Context menu actions
                     Menu {
@@ -394,7 +394,7 @@ struct ExtensionsView: View {
                     } label: {
                         Image(systemName: "ellipsis")
                             .shFont(11)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .frame(width: 16, height: 16)
                     }
                     .menuStyle(.borderlessButton)
@@ -405,7 +405,7 @@ struct ExtensionsView: View {
                 if let subtitle = memory.subtitle {
                     Text(subtitle)
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                         .lineLimit(1)
                 }
 
@@ -413,12 +413,12 @@ struct ExtensionsView: View {
                 if let narrative = memory.narrative {
                     Text(narrative)
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                         .lineLimit(2)
                 } else if memory.title == nil {
                     Text(memory.text)
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                         .lineLimit(2)
                 }
 
@@ -438,7 +438,7 @@ struct ExtensionsView: View {
                         if memory.facts.count > 3 {
                             Text("+\(memory.facts.count - 3) more")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                     }
                 }
@@ -448,14 +448,14 @@ struct ExtensionsView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "doc.text")
                             .shFont(11)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                         ForEach(memory.allFiles.prefix(3), id: \.self) { file in
                             Button {
                                 openFileInFinder(file)
                             } label: {
                                 Text((file as NSString).lastPathComponent)
                                     .shFont(11, design: .monospaced)
-                                    .foregroundColor(.blue)
+                                    .foregroundColor(Theme.accent)
                                     .lineLimit(1)
                             }
                             .buttonStyle(.plain)
@@ -463,7 +463,7 @@ struct ExtensionsView: View {
                         if memory.allFiles.count > 3 {
                             Text("+\(memory.allFiles.count - 3)")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                     }
                 }
@@ -504,10 +504,10 @@ struct ExtensionsView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "calendar.badge.clock")
                         .shFont(20)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                     Text("No activity yet")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 100)
             } else {
@@ -530,11 +530,11 @@ struct ExtensionsView: View {
                         HStack {
                             Text("30d ago")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                             Spacer()
                             Text("Today")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                     }
                 }
@@ -569,10 +569,10 @@ struct ExtensionsView: View {
     private func memoryStatItem(value: String, label: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .shFont(13, weight: .semibold, design: .monospaced)
+                .shFont(13, weight: .medium, design: .monospaced)
             Text(label)
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -585,10 +585,10 @@ struct ExtensionsView: View {
             VStack(spacing: 8) {
                 Image(systemName: "folder")
                     .shFont(20)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 Text("No projects found")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
             .frame(maxWidth: .infinity, minHeight: 100)
         } else {
@@ -609,24 +609,24 @@ struct ExtensionsView: View {
                         .shFont(11)
                         .foregroundColor(Theme.accent)
                     Text(summary.displayName)
-                        .shFont(11, weight: .semibold)
+                        .shFont(11, weight: .medium)
                     Spacer()
                     Text("\(summary.totalObservations) obs")
                         .shFont(11, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
 
                 // Last active
                 Text("Last active: \(summary.lastActive.formatted(date: .abbreviated, time: .omitted))")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
 
                 // Key facts
                 if !summary.allFacts.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Key facts")
-                            .shFont(11, weight: .semibold)
-                            .foregroundColor(.secondary)
+                            .shFont(11, weight: .medium)
+                            .foregroundColor(Theme.inkTertiary)
                         ForEach(summary.allFacts.prefix(5), id: \.self) { fact in
                             HStack(alignment: .top, spacing: 4) {
                                 Text("•")
@@ -640,7 +640,7 @@ struct ExtensionsView: View {
                         if summary.allFacts.count > 5 {
                             Text("+\(summary.allFacts.count - 5) more facts")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                     }
                 }
@@ -654,7 +654,7 @@ struct ExtensionsView: View {
                         if summary.allConcepts.count > 4 {
                             Text("+\(summary.allConcepts.count - 4)")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                     }
                 }
@@ -663,8 +663,8 @@ struct ExtensionsView: View {
                 if !summary.allFiles.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Files (\(summary.allFiles.count))")
-                            .shFont(11, weight: .semibold)
-                            .foregroundColor(.secondary)
+                            .shFont(11, weight: .medium)
+                            .foregroundColor(Theme.inkTertiary)
                         ForEach(summary.allFiles.prefix(5), id: \.self) { file in
                             Button {
                                 openFileInFinder(file)
@@ -676,14 +676,14 @@ struct ExtensionsView: View {
                                         .shFont(11, design: .monospaced)
                                         .lineLimit(1)
                                 }
-                                .foregroundColor(.blue)
+                                .foregroundColor(Theme.accent)
                             }
                             .buttonStyle(.plain)
                         }
                         if summary.allFiles.count > 5 {
                             Text("+\(summary.allFiles.count - 5) more files")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                     }
                 }
@@ -703,7 +703,7 @@ struct ExtensionsView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .foregroundColor(.blue)
+                    .foregroundColor(Theme.accent)
 
                     Button {
                         let md = manager.memoryManager.exportProjectAsMarkdown(project: summary.project)
@@ -718,7 +718,7 @@ struct ExtensionsView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .foregroundColor(.blue)
+                    .foregroundColor(Theme.accent)
 
                     Button {
                         openFileInFinder(summary.project)
@@ -731,7 +731,7 @@ struct ExtensionsView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .foregroundColor(.blue)
+                    .foregroundColor(Theme.accent)
                 }
             }
         }
@@ -792,14 +792,14 @@ struct ExtensionsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(skill.displayName)
-                        .shFont(11, weight: .semibold)
+                        .shFont(11, weight: .medium)
                     Spacer()
                     memoryTag(skill.category, icon: "tag")
                 }
 
                 Text(skill.description)
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .lineLimit(2)
 
                 HStack(spacing: 8) {
@@ -809,7 +809,7 @@ struct ExtensionsView: View {
                         Text("\(skill.lineCount) lines")
                             .shFont(11)
                     }
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
 
                     if skill.supportingFiles > 0 {
                         HStack(spacing: 3) {
@@ -818,7 +818,7 @@ struct ExtensionsView: View {
                             Text("+\(skill.supportingFiles) files")
                                 .shFont(11)
                         }
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                     }
 
                     Spacer()
@@ -828,7 +828,7 @@ struct ExtensionsView: View {
                     } label: {
                         Image(systemName: "folder")
                             .shFont(11)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                     }
                     .buttonStyle(.plain)
                 }
@@ -841,12 +841,12 @@ struct ExtensionsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(plan.title)
-                        .shFont(11, weight: .semibold)
+                        .shFont(11, weight: .medium)
                         .lineLimit(1)
                     Spacer()
                     Text(plan.date)
                         .shFont(11, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
 
                 if plan.totalSteps > 0 {
@@ -858,7 +858,7 @@ struct ExtensionsView: View {
                                     .fill(Theme.muted)
                                     .frame(height: 4)
                                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                    .fill(plan.progress >= 1 ? Color.green : Theme.accent)
+                                    .fill(plan.progress >= 1 ? Theme.positive : Theme.accent)
                                     .frame(width: geo.size.width * plan.progress, height: 4)
                             }
                         }
@@ -866,14 +866,14 @@ struct ExtensionsView: View {
 
                         Text("\(plan.completedSteps)/\(plan.totalSteps)")
                             .shFont(11, design: .monospaced)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
 
                         Button {
                             openFileInFinder(plan.path)
                         } label: {
                             Image(systemName: "folder")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                         .buttonStyle(.plain)
                     }
@@ -887,11 +887,11 @@ struct ExtensionsView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(spec.title)
-                        .shFont(11, weight: .semibold)
+                        .shFont(11, weight: .medium)
                         .lineLimit(1)
                     Text(spec.date)
                         .shFont(11, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 Spacer()
                 Button {
@@ -899,7 +899,7 @@ struct ExtensionsView: View {
                 } label: {
                     Image(systemName: "folder")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 .buttonStyle(.plain)
             }
@@ -921,7 +921,7 @@ struct ExtensionsView: View {
             // Description
             Text(fm.description)
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .lineLimit(3)
 
             // Design principles
@@ -936,10 +936,10 @@ struct ExtensionsView: View {
                                 .frame(width: 20)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(principle.name)
-                                    .shFont(11, weight: .semibold)
+                                    .shFont(11, weight: .medium)
                                 Text(principle.description)
                                     .shFont(11)
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(Theme.inkTertiary)
                                     .lineLimit(3)
                             }
                         }
@@ -954,7 +954,7 @@ struct ExtensionsView: View {
                     ForEach(tones, id: \.self) { tone in
                         Text(tone)
                             .shFont(11)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(
@@ -973,10 +973,10 @@ struct ExtensionsView: View {
                         HStack(alignment: .top, spacing: 6) {
                             Image(systemName: "xmark.circle.fill")
                                 .shFont(11)
-                                .foregroundColor(.red.opacity(0.7))
+                                .foregroundColor(Theme.critical.opacity(0.7))
                             Text(pattern.text)
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                     }
                 }
@@ -1014,18 +1014,18 @@ struct ExtensionsView: View {
                 HStack(spacing: 8) {
                     Image(systemName: gm.isAuthenticated ? "checkmark.shield.fill" : "exclamationmark.shield")
                         .shFont(14)
-                        .foregroundColor(gm.isAuthenticated ? .green : .orange)
+                        .foregroundColor(gm.isAuthenticated ? Theme.positive : Theme.warning)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(gm.isAuthenticated ? "Authenticated" : "Token not found")
-                            .shFont(11, weight: .semibold)
+                            .shFont(11, weight: .medium)
                         Text(gm.isAuthenticated ? "GitHub MCP server ready" : "Set GITHUB_PERSONAL_ACCESS_TOKEN")
                             .shFont(10)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                     }
                     Spacer()
                     Text("\(tools.count) tools")
                         .shFont(10, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
 
@@ -1045,7 +1045,7 @@ struct ExtensionsView: View {
                 SHLabel(category)
                 Text("(\(tools.count))")
                     .shFont(10)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
 
             SHCard {
@@ -1059,7 +1059,7 @@ struct ExtensionsView: View {
                             Spacer()
                             Text(tool.description)
                                 .shFont(10)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                                 .lineLimit(1)
                                 .multilineTextAlignment(.trailing)
                         }
@@ -1078,14 +1078,14 @@ struct ExtensionsView: View {
                 HStack(spacing: 8) {
                     Image(systemName: detail.isInstalled ? "checkmark.circle.fill" : "circle")
                         .shFont(14)
-                        .foregroundColor(detail.isInstalled ? .green : .secondary)
+                        .foregroundColor(detail.isInstalled ? Theme.positive : Theme.inkTertiary)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(detail.name)
-                                .shFont(11, weight: .semibold)
+                                .shFont(11, weight: .medium)
                             Text(detail.type.rawValue)
                                 .shFont(10, design: .monospaced)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
                                 .background(
@@ -1095,7 +1095,7 @@ struct ExtensionsView: View {
                         }
                         Text(detail.description)
                             .shFont(10)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .lineLimit(2)
                     }
                 }
@@ -1113,10 +1113,10 @@ struct ExtensionsView: View {
                                 .frame(width: 20)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(feature.name)
-                                    .shFont(11, weight: .semibold)
+                                    .shFont(11, weight: .medium)
                                 Text(feature.description)
                                     .shFont(10)
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(Theme.inkTertiary)
                             }
                             Spacer()
                         }
@@ -1159,7 +1159,7 @@ struct ExtensionsView: View {
                     ProgressView().controlSize(.small)
                     Text("Loading plugins…")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 30)
@@ -1192,16 +1192,16 @@ struct ExtensionsView: View {
                         .lineLimit(1)
                     Text("v\(plugin.version)")
                         .shFont(10, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 Text(plugin.description)
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(Self.metaLine(plugin))
                     .shFont(10)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .lineLimit(1)
             }
 
@@ -1232,11 +1232,11 @@ struct ExtensionsView: View {
         } else if plugin.isInstalled {
             HStack(spacing: 3) {
                 Image(systemName: "checkmark")
-                    .shFont(10, weight: .semibold)
+                    .shFont(10, weight: .medium)
                 Text("Installed")
                     .shFont(11, weight: .medium)
             }
-            .foregroundColor(.secondary)
+            .foregroundColor(Theme.inkTertiary)
             .padding(.top, 2)
         } else {
             SHButton(label: "Install", style: .outline) {
@@ -1319,21 +1319,21 @@ struct ExtensionsView: View {
                         HStack(spacing: 6) {
                             Text(plugin.name)
                                 .shFont(12, weight: .medium)
-                                .foregroundColor(.primary)
+                                .foregroundColor(Theme.ink)
                                 .lineLimit(1)
                             Text("v\(plugin.installedVersion ?? plugin.version)")
                                 .shFont(10, design: .monospaced)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                         Text(plugin.description)
                             .shFont(11)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .shFont(10, weight: .semibold)
-                        .foregroundColor(.secondary)
+                        .shFont(10, weight: .medium)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 .contentShape(Rectangle())
             }
@@ -1385,11 +1385,11 @@ struct ExtensionsView: View {
                         .lineLimit(1)
                     Text("v\(plugin.installedVersion ?? plugin.version)")
                         .shFont(10, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 Text(plugin.description)
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -1412,7 +1412,7 @@ struct ExtensionsView: View {
                         } label: {
                             Label("Uninstall", systemImage: "trash")
                                 .shFont(11)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                         .buttonStyle(.plain)
                     }
@@ -1437,7 +1437,7 @@ struct ExtensionsView: View {
                 .shFont(11)
                 .lineLimit(1)
         }
-        .foregroundColor(.secondary)
+        .foregroundColor(Theme.inkTertiary)
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
         .background(

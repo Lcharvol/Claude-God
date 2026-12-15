@@ -70,11 +70,11 @@ struct DayTimelineView: View {
 
             VStack(spacing: 0) {
                 Text(Self.dayTitle(manager.timelineDate))
-                    .shFont(13, weight: .semibold)
+                    .shFont(13, weight: .medium)
                 if !isToday {
                     Text(manager.timelineDate.formatted(date: .abbreviated, time: .omitted))
                         .shFont(10)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
 
@@ -96,7 +96,7 @@ struct DayTimelineView: View {
             ProgressView().controlSize(.small)
             Text("Reading sessions…")
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
@@ -106,12 +106,12 @@ struct DayTimelineView: View {
         VStack(spacing: 8) {
             Image(systemName: "moon.zzz")
                 .shFont(26, weight: .light)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
             Text(isToday ? "No sessions yet today" : "No sessions that day")
-                .shFont(13, weight: .semibold)
+                .shFont(13, weight: .medium)
             Text("Use the arrows to browse other days.")
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
@@ -126,14 +126,13 @@ struct DayTimelineView: View {
 
         return VStack(alignment: .leading, spacing: 2) {
             Text("Spent")
-                .shFont(11, weight: .medium)
-                .foregroundColor(.secondary)
+                .shMeta()
             Text(Format.cost(totalCost))
-                .shFont(32, weight: .bold, design: .rounded)
+                .shDisplay(40)
                 .contentTransition(.numericText())
             Text("\(sessions.count) sessions · \(totalMessages) msgs · \(Self.activeTimeLabel(sessions)) active")
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -215,7 +214,7 @@ private struct DayStrip: View {
                 ForEach(Self.hourMarks, id: \.self) { hour in
                     Text(String(format: "%02d", hour % 24))
                         .shFont(9, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                     if hour != Self.hourMarks.last { Spacer(minLength: 0) }
                 }
             }
@@ -249,25 +248,25 @@ private struct SessionRow: View {
                                 .lineLimit(1)
                             Text(session.timeRangeLabel)
                                 .shFont(10, design: .monospaced)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                         Text(session.topic)
                             .shFont(11)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .lineLimit(isExpanded ? 3 : 1)
                         Text("\(session.durationLabel) · \(session.messageCount) msgs · \(session.primaryModel)")
                             .shFont(10)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                     }
 
                     Spacer(minLength: 8)
 
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(Format.cost(session.cost))
-                            .shFont(12, weight: .semibold, design: .monospaced)
+                            .shFont(12, weight: .medium, design: .monospaced)
                         Image(systemName: "chevron.right")
-                            .shFont(10, weight: .semibold)
-                            .foregroundColor(.secondary)
+                            .shFont(10, weight: .medium)
+                            .foregroundColor(Theme.inkTertiary)
                             .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     }
                 }
@@ -299,7 +298,7 @@ private struct MessageRow: View {
         HStack(spacing: 8) {
             Text(message.timeLabel)
                 .shFont(10, design: .monospaced)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .frame(width: 36, alignment: .leading)
 
             Circle()
@@ -314,7 +313,7 @@ private struct MessageRow: View {
 
             Text(String(format: "$%.4f", message.cost))
                 .shFont(10, design: .monospaced)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)

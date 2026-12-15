@@ -24,7 +24,7 @@ struct ROIView: View {
                 ProgressView().controlSize(.small)
                 Text("Analyzing git history…")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 40)
@@ -87,14 +87,13 @@ struct ROIView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Cost per commit")
-                    .shFont(11, weight: .medium)
-                    .foregroundColor(.secondary)
+                    .shMeta()
                 Text(Format.costCompact(stats.costPerCommit))
-                    .shFont(32, weight: .bold, design: .rounded)
+                    .shDisplay(40)
                     .contentTransition(.numericText())
                 Text("\(stats.totalAssistedCommits) assisted commits · last \(stats.period) days")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
             Spacer()
             if let change = Self.costPerCommitChange(stats.dailyTrend) {
@@ -107,17 +106,17 @@ struct ROIView: View {
 
     private func trendPill(_ change: Double) -> some View {
         let isCheaper = change < 0
-        let tint: Color = isCheaper ? .green : .orange
+        let tint: Color = isCheaper ? Theme.positive : Theme.warning
         return HStack(spacing: 3) {
             Image(systemName: isCheaper ? "arrow.down.right" : "arrow.up.right")
-                .shFont(10, weight: .bold)
+                .shFont(10, weight: .medium)
             Text("\(String(format: "%.0f", abs(change)))%")
                 .shFont(11, weight: .medium)
         }
         .foregroundColor(tint)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Capsule().fill(tint.opacity(0.1)))
+        .background(PillOutline(color: tint.opacity(0.35)))
         .help("Cost per commit, second half of the period vs the first half")
     }
 
@@ -156,7 +155,7 @@ struct ROIView: View {
                             Text(last.formatted(.dateTime.day().month(.abbreviated)))
                         }
                         .shFont(9, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                     }
                 }
                 .padding(.vertical, 10)
@@ -175,7 +174,7 @@ struct ROIView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "folder")
                             .shFont(11, weight: .medium)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .frame(width: 16)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(project.projectName)
@@ -183,12 +182,12 @@ struct ROIView: View {
                                 .lineLimit(1)
                             Text("\(project.assistedCommits) commits · \(project.totalLinesChanged) lines · \(Format.costCompact(project.totalCost))")
                                 .shFont(10)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 8)
                         Text(Format.costCompact(project.costPerCommit))
-                            .shFont(12, weight: .semibold, design: .monospaced)
+                            .shFont(12, weight: .medium, design: .monospaced)
                             .fixedSize()
                     }
                     .padding(.vertical, 8)
@@ -216,9 +215,9 @@ struct ROIView: View {
                         Spacer()
                         Text(Format.costCompact(entry.cost))
                             .shFont(11, design: .monospaced)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                         Text(Format.costCompact(entry.avgCostPerCommit))
-                            .shFont(12, weight: .semibold, design: .monospaced)
+                            .shFont(12, weight: .medium, design: .monospaced)
                             .frame(width: 64, alignment: .trailing)
                     }
                     .padding(.vertical, 8)
@@ -234,7 +233,7 @@ struct ROIView: View {
         HStack(alignment: .top, spacing: 8) {
             Text("Commits made within 2 hours of a \(manager.selectedProvider.cliName) session count as assisted.")
                 .shFont(10)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             SHButton(label: "Rescan", icon: "arrow.clockwise", style: .ghost) {

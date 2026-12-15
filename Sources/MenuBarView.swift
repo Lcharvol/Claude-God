@@ -23,8 +23,8 @@ struct MenuBarView: View {
             VStack(spacing: 0) {
                 header
                     .padding(.horizontal, Theme.contentPadding)
-                    .padding(.top, 12)
-                    .padding(.bottom, 6)
+                    .padding(.top, 14)
+                    .padding(.bottom, 8)
 
                 if manager.updateAvailable {
                     updateBanner
@@ -49,6 +49,9 @@ struct MenuBarView: View {
         // (pickers, ring preview) whose minimum exceeds a narrowed window, and the
         // overflow gets clipped on both edges.
         .frame(width: popoverWidth, height: manager.windowHeight)
+        .foregroundColor(Theme.ink)
+        .tint(Theme.accent)
+        .background(Theme.canvas)
         .environment(\.textScale, manager.textScale.rawValue)
         .background(WindowTopAnchor(width: popoverWidth, height: manager.windowHeight))
         .animation(.easeOut(duration: 0.15), value: manager.selectedTab)
@@ -169,34 +172,41 @@ struct MenuBarView: View {
             : manager.subscriptionType
     }
 
+    private static let titleSize: CGFloat = 22
+
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(sectionTitle)
-                    .shFont(15, weight: .semibold)
-                HStack(spacing: 5) {
+                    .shDisplay(Self.titleSize)
+                HStack(spacing: 6) {
                     if let plan = headerPlan, !plan.isEmpty {
-                        Text(plan.capitalized)
-                            .shFont(11, weight: .medium)
-                            .foregroundColor(.secondary)
+                        Text(plan)
+                            .shMeta()
+                            .lineLimit(1)
                     }
                     if manager.isSessionActive {
                         Circle()
-                            .fill(.green)
-                            .frame(width: 6, height: 6)
+                            .fill(Theme.positive)
+                            .frame(width: 5, height: 5)
+                            .shGlow(Theme.positive.opacity(0.8), radius: 3)
                         Text("Claude Code active")
-                            .shFont(11)
-                            .foregroundColor(.secondary)
+                            .shMeta()
+                            .lineLimit(1)
                     }
                 }
             }
+            // The title column keeps its width; the timestamp gives way first.
+            .layoutPriority(1)
 
             Spacer()
 
             if let lastRefresh = manager.lastRefresh, !manager.showSettings {
                 Text("Updated \(lastRefresh.formatted(date: .omitted, time: .shortened))")
                     .shFont(10, design: .monospaced)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
         }
     }
@@ -231,18 +241,10 @@ struct MenuBarView: View {
 
     private var sidebar: some View {
         VStack(spacing: 6) {
-            // Logo
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Theme.accent)
-                .frame(width: 28, height: 28)
-                .overlay(
-                    Text("C")
-                        .shFont(14, weight: .heavy)
-                        .foregroundColor(.white)
-                )
+            RingsMark()
                 .help("Claude God v\(UpdateChecker.currentVersion)")
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+                .padding(.top, 14)
+                .padding(.bottom, 10)
 
             if manager.hasAnyProvider {
                 // Every tab but Extensions covers the other providers; Extensions is Claude Code's.
@@ -314,15 +316,15 @@ struct MenuBarView: View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.down.circle")
-                    .shFont(14, weight: .medium)
-                    .foregroundColor(Theme.accent)
+                    .shFont(14, weight: .light)
+                    .foregroundColor(Theme.ink)
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Update available")
                         .shFont(11, weight: .medium)
                     Text("v\(UpdateChecker.currentVersion) → v\(manager.latestVersion)")
                         .shFont(11, weight: .medium, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
 
                 Spacer()
@@ -347,25 +349,15 @@ struct MenuBarView: View {
                     Text(copiedBrewCommand ? "Copied!" : "brew upgrade claude-god")
                         .shFont(11, design: .monospaced)
                 }
-                .foregroundColor(copiedBrewCommand ? .green : .secondary)
+                .foregroundColor(copiedBrewCommand ? Theme.positive : Theme.inkTertiary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(Color.primary.opacity(0.03))
-                )
+                .background(Capsule().fill(Theme.groupFill))
             }
             .buttonStyle(.plain)
         }
         .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .strokeBorder(Theme.accent.opacity(0.2), lineWidth: 1)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                        .fill(Theme.accentMuted)
-                )
-        )
+        .shHairline(color: Theme.lineStrong)
     }
 
     // MARK: - Compact usage
@@ -376,7 +368,7 @@ struct MenuBarView: View {
                 HStack(spacing: 6) {
                     Text(quota.label)
                         .shFont(11, weight: .medium)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                     Spacer()
 
                     ZStack(alignment: .leading) {
@@ -390,7 +382,7 @@ struct MenuBarView: View {
                     .accessibilityHidden(true)
 
                     Text(formatUtilization(quota.utilization))
-                        .shFont(11, weight: .bold, design: .monospaced)
+                        .shFont(11, weight: .medium, design: .monospaced)
                         .foregroundColor(quota.level.color)
                         .frame(width: 38, alignment: .trailing)
                 }
@@ -405,7 +397,7 @@ struct MenuBarView: View {
                 HStack(spacing: 6) {
                     Text("Extra usage")
                         .shFont(11, weight: .medium)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                     Spacer()
 
                     if let util = extra.utilization {
@@ -420,12 +412,12 @@ struct MenuBarView: View {
                         .accessibilityHidden(true)
 
                         Text(formatUtilization(util))
-                            .shFont(11, weight: .bold, design: .monospaced)
+                            .shFont(11, weight: .medium, design: .monospaced)
                             .foregroundColor(UsageLevel(utilization: util).color)
                             .frame(width: 38, alignment: .trailing)
                     } else {
                         SHBadge(text: extra.isEnabled ? "On" : "Off",
-                                color: extra.isEnabled ? .green : .secondary)
+                                color: extra.isEnabled ? Theme.positive : Theme.inkTertiary)
                     }
                 }
                 .padding(.vertical, 3)
@@ -438,11 +430,11 @@ struct MenuBarView: View {
                 HStack {
                     Text("Limit in")
                         .shFont(11)
-                        .foregroundColor(.orange)
+                        .foregroundColor(Theme.warning)
                     Spacer()
                     Text(prediction)
-                        .shFont(11, weight: .semibold, design: .monospaced)
-                        .foregroundColor(.orange)
+                        .shFont(11, weight: .medium, design: .monospaced)
+                        .foregroundColor(Theme.warning)
                 }
             }
 
@@ -451,24 +443,24 @@ struct MenuBarView: View {
             HStack {
                 Text("Next reset")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 Spacer()
                 Text(manager.timeUntilReset)
-                    .shFont(11, weight: .semibold, design: .monospaced)
-                    .foregroundColor(.secondary)
+                    .shFont(11, weight: .medium, design: .monospaced)
+                    .foregroundColor(Theme.inkTertiary)
             }
 
             HStack {
                 Image(systemName: manager.isPeakHours ? "sun.max.fill" : "moon.stars.fill")
                     .shFont(10)
-                    .foregroundColor(manager.isPeakHours ? .orange : .indigo)
+                    .foregroundColor(manager.isPeakHours ? Theme.warning : Theme.accent)
                 Text(manager.isPeakHours ? "Peak" : "Off-peak")
                     .shFont(11)
-                    .foregroundColor(manager.isPeakHours ? .orange : .indigo)
+                    .foregroundColor(manager.isPeakHours ? Theme.warning : Theme.accent)
                 Spacer()
                 Text(manager.peakTransitionDescription)
                     .shFont(11, design: .monospaced)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
             .help("Peak hours: \(UsageManager.peakHoursDescription)")
 
@@ -476,11 +468,11 @@ struct MenuBarView: View {
                 HStack {
                     Text("Updated")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                     Spacer()
                     Text(lastRefresh.formatted(date: .omitted, time: .shortened))
                         .shFont(11, weight: .medium, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
         }
@@ -494,7 +486,7 @@ struct MenuBarView: View {
                 .controlSize(.small)
             Text("Loading...")
                 .shFont(12)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
@@ -510,7 +502,7 @@ struct MenuBarView: View {
                 HStack(spacing: 10) {
                     Image(systemName: isAuth ? "key.fill" : isRateLimit ? "clock.fill" : "exclamationmark.triangle")
                         .shFont(14, weight: .medium)
-                        .foregroundColor(isRateLimit ? .blue : .orange)
+                        .foregroundColor(isRateLimit ? Theme.accent : Theme.warning)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(error)
                             .shFont(12, weight: .medium)
@@ -519,7 +511,7 @@ struct MenuBarView: View {
                              isRateLimit ? "Will auto-retry shortly" :
                              "Try refreshing or check settings")
                             .shFont(11)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                     }
                     Spacer()
                     if isAuth {
@@ -548,10 +540,10 @@ struct MenuBarView: View {
         VStack(spacing: 8) {
             Image(systemName: "arrow.clockwise")
                 .shFont(18, weight: .medium)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
             Text("Click Refresh to load data")
                 .shFont(12)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)
@@ -658,6 +650,32 @@ struct EmbeddedTerminalView: View {
     }
 }
 
+// MARK: - Rings mark
+
+/// The app's mark in the rail: three concentric rings in the data colours
+/// (session, weekly, model), as on the landing page.
+struct RingsMark: View {
+    private static let diameters: [CGFloat] = [26, 17, 8]
+    private static let fractions: [CGFloat] = [0.72, 0.58, 0.86]
+    private static let lineWidth: CGFloat = 2.2
+
+    private var tints: [Color] { [Theme.ringSession, Theme.ringWeekly, Theme.ringModel] }
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(tints.enumerated()), id: \.offset) { index, tint in
+                Circle()
+                    .trim(from: 0, to: Self.fractions[index])
+                    .stroke(tint, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: Self.diameters[index], height: Self.diameters[index])
+            }
+        }
+        .frame(width: 28, height: 28)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Sparkline
 
 struct SparklineView: View {
@@ -747,17 +765,17 @@ struct SparklineView: View {
                         if idx < labels.count {
                             Text(labels[idx])
                                 .shFont(11, weight: .medium)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                         Text(formatCost(data[idx]))
-                            .shFont(11, weight: .bold, design: .monospaced)
+                            .shFont(11, weight: .medium, design: .monospaced)
                     }
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
                     .background(
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(Color(nsColor: .controlBackgroundColor))
-                            .shadow(color: Color.black.opacity(0.1), radius: 2, y: 1)
+                            .fill(Theme.canvasInset)
+                            .shHairline(radius: 4, color: Theme.lineStrong)
                     )
                     .position(x: min(max(pt.x, 25), geo.size.width - 25), y: max(pt.y - 16, 10))
                 } else if let last = points.last {
@@ -796,9 +814,9 @@ struct HeatmapGrid: View {
 
     private func color(for day: HeatmapDay) -> Color {
         let level = day.intensity(maxCost: maxCost)
-        let base = Color(red: 0.56, green: 0.39, blue: 0.98)
+        let base = Theme.accent
         switch level {
-        case 0: return colorScheme == .dark ? Color.primary.opacity(0.06) : Color.primary.opacity(0.04)
+        case 0: return colorScheme == .dark ? Theme.ink.opacity(0.06) : Theme.ink.opacity(0.04)
         case 1: return base.opacity(0.25)
         case 2: return base.opacity(0.45)
         case 3: return base.opacity(0.7)
@@ -831,17 +849,17 @@ struct HeatmapGrid: View {
                 Spacer()
                 Text("Less")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 ForEach(0..<5) { level in
                     RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                         .fill(level == 0
-                            ? (colorScheme == .dark ? Color.primary.opacity(0.06) : Color.primary.opacity(0.04))
-                            : Color(red: 0.56, green: 0.39, blue: 0.98).opacity(Double(level) * 0.25))
+                            ? (colorScheme == .dark ? Theme.ink.opacity(0.06) : Theme.ink.opacity(0.04))
+                            : Theme.accent.opacity(Double(level) * 0.25))
                         .frame(width: 7, height: 7)
                 }
                 Text("More")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
             .padding(.top, 4)
         }
@@ -865,8 +883,8 @@ struct ResizeHandle: View {
         ZStack {
             Color.clear
             Capsule()
-                .fill(Color.secondary.opacity(isHovering ? 0.55 : 0.25))
-                .frame(width: 32, height: 4)
+                .fill(isHovering ? Theme.inkTertiary : Theme.lineStrong)
+                .frame(width: 28, height: 3)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 10)

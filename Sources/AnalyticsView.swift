@@ -21,7 +21,7 @@ struct AnalyticsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let notice = Self.billedElsewhereNotice(manager.displayedBilledElsewhere,
                                                            provider: manager.selectedProvider) {
-                    NoticeBanner(icon: "arrow.triangle.branch", text: notice, tint: .secondary)
+                    NoticeBanner(icon: "arrow.triangle.branch", text: notice, tint: Theme.inkTertiary)
                 }
                 hero
                 metricTiles
@@ -72,12 +72,12 @@ struct AnalyticsView: View {
         VStack(spacing: 8) {
             Image(systemName: "chart.bar.xaxis")
                 .shFont(26, weight: .light)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
             Text("No sessions yet")
-                .shFont(13, weight: .semibold)
+                .shFont(13, weight: .medium)
             Text(emptyMessage)
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -102,14 +102,13 @@ struct AnalyticsView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Last 30 days")
-                        .shFont(11, weight: .medium)
-                        .foregroundColor(.secondary)
+                        .shMeta()
                     Text(Format.costCompact(stats.totalCost))
-                        .shFont(32, weight: .bold, design: .rounded)
+                        .shDisplay(40)
                         .contentTransition(.numericText())
                     Text("\(stats.sessionCount) sessions · \(stats.totalMessages) msgs · \(Format.tokens(stats.totalTokens.totalTokens)) tokens")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 Spacer()
                 if comparison.lastWeekCost > 0 {
@@ -134,17 +133,17 @@ struct AnalyticsView: View {
 
     private func weekDeltaPill(_ comparison: WeekComparison) -> some View {
         let isUp = comparison.costDelta >= 0
-        let tint: Color = isUp ? .orange : .green
+        let tint: Color = isUp ? Theme.warning : Theme.positive
         return HStack(spacing: 3) {
             Image(systemName: isUp ? "arrow.up.right" : "arrow.down.right")
-                .shFont(10, weight: .bold)
+                .shFont(10, weight: .medium)
             Text("\(String(format: "%.0f", abs(comparison.costDeltaPercent)))% vs last week")
                 .shFont(11, weight: .medium)
         }
         .foregroundColor(tint)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Capsule().fill(tint.opacity(0.1)))
+        .background(PillOutline(color: tint.opacity(0.35)))
         .help("This week \(Format.cost(comparison.thisWeekCost)) · last week \(Format.cost(comparison.lastWeekCost))")
     }
 
@@ -226,9 +225,9 @@ struct AnalyticsView: View {
                             Spacer()
                             Text(Format.tokens(model.tokens.totalTokens))
                                 .shFont(11, design: .monospaced)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                             Text(Format.costCompact(model.cost))
-                                .shFont(12, weight: .semibold, design: .monospaced)
+                                .shFont(12, weight: .medium, design: .monospaced)
                                 .frame(width: 64, alignment: .trailing)
                                 .lineLimit(1)
                         }
@@ -267,7 +266,7 @@ struct AnalyticsView: View {
             HStack(spacing: 8) {
                 Image(systemName: "folder")
                     .shFont(11, weight: .medium)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .frame(width: 16)
                 Text(project.projectName)
                     .shFont(12)
@@ -275,9 +274,9 @@ struct AnalyticsView: View {
                 Spacer(minLength: 8)
                 Text("\(project.totalMessages) msgs")
                     .shFont(11, design: .monospaced)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 Text(Format.costCompact(project.totalCost))
-                    .shFont(12, weight: .semibold, design: .monospaced)
+                    .shFont(12, weight: .medium, design: .monospaced)
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -362,7 +361,7 @@ struct AnalyticsView: View {
             } label: {
                 Image(systemName: annotation.starred ? "star.fill" : "star")
                     .shFont(11)
-                    .foregroundColor(annotation.starred ? .yellow : .secondary)
+                    .foregroundColor(annotation.starred ? .yellow : Theme.inkTertiary)
                     .frame(width: 16)
             }
             .buttonStyle(.plain)
@@ -385,7 +384,7 @@ struct AnalyticsView: View {
                 Text([session.projectName, session.primaryModel, session.durationLabel, session.timeLabel]
                     .joined(separator: " · "))
                     .shFont(10)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .lineLimit(1)
             }
 
@@ -393,10 +392,10 @@ struct AnalyticsView: View {
 
             VStack(alignment: .trailing, spacing: 2) {
                 Text(Format.cost(session.cost))
-                    .shFont(12, weight: .semibold, design: .monospaced)
+                    .shFont(12, weight: .medium, design: .monospaced)
                 Text("\(session.messageCount) msgs")
                     .shFont(10)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
         }
         .padding(.vertical, 8)
@@ -417,11 +416,11 @@ struct AnalyticsView: View {
                             HStack(spacing: 8) {
                                 Text(day.dateLabel)
                                     .shFont(11)
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(Theme.inkTertiary)
                                     .frame(width: 64, alignment: .leading)
                                 UsageBar(fraction: day.cost / maxCost, tint: Theme.accent.opacity(0.7), height: 6)
                                 Text(Format.cost(day.cost))
-                                    .shFont(11, weight: .semibold, design: .monospaced)
+                                    .shFont(11, weight: .medium, design: .monospaced)
                                     .frame(width: 56, alignment: .trailing)
                             }
                             .help("\(day.dateLabel): \(Format.cost(day.cost)) · \(day.messageCount) msgs · \(Format.tokens(day.tokens.totalTokens)) tokens")
@@ -528,7 +527,7 @@ private struct ModelSplitBar: View {
                 ForEach(shares, id: \.model.id) { entry in
                     Text("\(entry.model.shortName) \(Int((entry.share * 100).rounded()))%")
                         .shFont(10)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
         }

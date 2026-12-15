@@ -2,6 +2,7 @@
 // Shared tokens and building blocks for every popover screen.
 
 import SwiftUI
+import AppKit
 
 // MARK: - Design tokens
 
@@ -36,29 +37,118 @@ extension View {
     }
 }
 
-enum Theme {
-    static let radius: CGFloat = 8
-    static let border = Color.primary.opacity(0.08)
-    static let borderHover = Color.primary.opacity(0.15)
-    static let muted = Color.primary.opacity(0.04)
-    static let mutedHover = Color.primary.opacity(0.08)
-    static let accent = Color(red: 0.56, green: 0.39, blue: 0.98)  // indigo-ish
-    static let accentMuted = Color(red: 0.56, green: 0.39, blue: 0.98).opacity(0.1)
+/// A colour with one value per appearance, resolved when it is drawn.
+private func adaptiveColor(dark: NSColor, light: NSColor) -> Color {
+    Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+    })
+}
 
-    /// Fill for grouped containers (`InsetGroup`) — a step above the window material.
-    static let groupFill = Color.primary.opacity(0.035)
-    /// Fill for the navigation rail, slightly darker than the content column.
-    static let railFill = Color.primary.opacity(0.03)
+private extension NSColor {
+    /// Opaque sRGB colour from a 0xRRGGBB literal.
+    convenience init(hex: UInt32) {
+        self.init(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}
+
+/// The landing page's visual language: black canvas, warm ink, hairlines,
+/// and one decorative signal colour. Dark values are the page's own; light
+/// values are their counterpart on a warm off-white canvas.
+enum Theme {
+    // MARK: Canvas
+
+    /// Popover background.
+    static let canvas = adaptiveColor(dark: NSColor(hex: 0x000000), light: NSColor(hex: 0xF6F3EE))
+    /// One step above the canvas: tooltips, the selected segment.
+    static let canvasRaised = adaptiveColor(dark: NSColor(hex: 0x0B0B0D), light: NSColor(hex: 0xFBF9F6))
+    /// Two steps above the canvas: inset wells.
+    static let canvasInset = adaptiveColor(dark: NSColor(hex: 0x131316), light: NSColor(hex: 0xECE8E1))
+
+    // MARK: Ink
+
+    private static let inkSecondaryOpacity = 0.72
+    private static let inkTertiaryOpacity = 0.56
+    private static let lineOpacity = 0.12
+    private static let lineStrongOpacity = 0.22
+
+    /// Primary text: warm off-white on black, warm near-black on off-white.
+    static let ink = adaptiveColor(dark: NSColor(hex: 0xF2EEE7), light: NSColor(hex: 0x141210))
+    /// Secondary text: descriptions, quiet controls.
+    static let inkSecondary = ink.opacity(inkSecondaryOpacity)
+    /// Tertiary text: meta labels, timestamps, inactive icons.
+    static let inkTertiary = ink.opacity(inkTertiaryOpacity)
+    /// Hairline for borders and row separators.
+    static let line = ink.opacity(lineOpacity)
+    /// Stronger hairline: hovered borders, outlined pills.
+    static let lineStrong = ink.opacity(lineStrongOpacity)
+
+    // MARK: Signal
+
+    /// The one decorative colour. Detail only (section rules, the active rail
+    /// marker) — never a status: alerts use `warning` and `critical`.
+    static let signal = adaptiveColor(dark: NSColor(hex: 0xFF3A26), light: NSColor(hex: 0xE5321F))
+    static let signalGlow = signal.opacity(0.55)
+
+    // MARK: Data
+
+    static let ringSession = adaptiveColor(dark: NSColor(hex: 0xFB923C), light: NSColor(hex: 0xE8730F))
+    static let ringWeekly = adaptiveColor(dark: NSColor(hex: 0x34D399), light: NSColor(hex: 0x0F9F6E))
+    static let ringModel = adaptiveColor(dark: NSColor(hex: 0xA78BFA), light: NSColor(hex: 0x7C5CF2))
+
+    static let providerClaude = adaptiveColor(dark: NSColor(hex: 0xFF8A5C), light: NSColor(hex: 0xE0623A))
+    static let providerChatGPT = adaptiveColor(dark: NSColor(hex: 0x3FE0C0), light: NSColor(hex: 0x0FA88E))
+    static let providerGemini = adaptiveColor(dark: NSColor(hex: 0x6F9BFF), light: NSColor(hex: 0x3F6FE8))
+
+    private static let modelSonnet = adaptiveColor(dark: NSColor(hex: 0x60A5FA), light: NSColor(hex: 0x2F7BE6))
+    private static let modelHaiku = adaptiveColor(dark: NSColor(hex: 0x2DD4BF), light: NSColor(hex: 0x0E9F8E))
+
+    // MARK: Status
+
+    /// Positive state: live session, connected, cheaper.
+    static let positive = ringWeekly
+    /// Needs attention soon.
+    static let warning = ringSession
+    /// Needs attention now.
+    static let critical = adaptiveColor(dark: NSColor(hex: 0xFF5A4F), light: NSColor(hex: 0xD92D20))
+
+    // MARK: Legacy names (kept so call sites read the same)
+
+    static let radius: CGFloat = 8
+    static let border = line
+    static let borderHover = lineStrong
+    /// Track of rings and bars, empty cells.
+    static let muted = ink.opacity(0.08)
+    static let mutedHover = ink.opacity(0.12)
+    /// Data accent: the model violet of the landing page's rings.
+    static let accent = ringModel
+    static let accentMuted = ringModel.opacity(0.14)
+
+    /// Faint fill for wells that hold a chart or a field.
+    static let groupFill = ink.opacity(0.05)
+    /// The rail shares the canvas; a hairline separates it from the content.
+    static let railFill = Color.clear
     static let groupRadius: CGFloat = 10
 
     static let sidebarWidth: CGFloat = 48
+
+    // MARK: Type
+
+    /// Tracking of display numbers and titles, as a fraction of the font size.
+    static let displayTracking: CGFloat = -0.03
+    /// Tracking of uppercase mono labels, as a fraction of the font size.
+    static let metaTracking: CGFloat = 0.06
 
     /// One stable color per model family, used by every chart and legend.
     static func modelColor(_ model: String) -> Color {
         let name = model.lowercased()
         if name.contains("opus") { return accent }
-        if name.contains("sonnet") { return .blue }
-        if name.contains("haiku") { return .teal }
+        if name.contains("sonnet") { return modelSonnet }
+        if name.contains("haiku") { return modelHaiku }
         // ChatGPT and Gemini models: a stable pick from a palette that skips the
         // Claude colors above and the green/orange/red status colors.
         let palette: [Color] = [.pink, .cyan, .indigo, .mint, .brown, .yellow]
@@ -68,17 +158,76 @@ enum Theme {
     static let contentPadding: CGFloat = 14
 }
 
+// MARK: - Type styles
+
+/// Big numbers and titles: light weight, tight tracking.
+struct DisplayFont: ViewModifier {
+    @Environment(\.textScale) private var scale
+    let size: CGFloat
+    let weight: Font.Weight
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: size * scale, weight: weight))
+            .kerning(size * scale * Theme.displayTracking)
+    }
+}
+
+/// Small meta labels: monospaced, uppercase, slightly spaced, tertiary ink.
+struct MetaFont: ViewModifier {
+    @Environment(\.textScale) private var scale
+    let size: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: size * scale, weight: .regular, design: .monospaced))
+            .kerning(size * scale * Theme.metaTracking)
+            .textCase(.uppercase)
+            .foregroundColor(Theme.inkTertiary)
+    }
+}
+
+extension View {
+    /// Display type for hero numbers and screen titles; follows the text-size preference.
+    func shDisplay(_ size: CGFloat, weight: Font.Weight = .light) -> some View {
+        modifier(DisplayFont(size: size, weight: weight))
+    }
+
+    /// Mono uppercase label for section names and captions; follows the text-size preference.
+    func shMeta(_ size: CGFloat = 10) -> some View {
+        modifier(MetaFont(size: size))
+    }
+
+    /// Soft halo behind the signal colour and live data marks.
+    func shGlow(_ color: Color, radius: CGFloat = 4) -> some View {
+        shadow(color: color, radius: radius)
+    }
+}
+
+/// Short glowing rule in the signal colour, the mark that opens a section label.
+struct SignalRule: View {
+    var length: CGFloat = 12
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.signal)
+            .frame(width: length, height: 1)
+            .shGlow(Theme.signalGlow, radius: 3)
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Status colors
 
 extension UsageLevel {
-    /// Restrained palette for the popover: the brand accent while things are fine,
+    /// Restrained palette for the popover: the data violet while things are fine,
     /// and only switch to warm colors when the user actually needs to pay attention.
     /// (`color` stays green/orange/red for the menu bar ring, where it is the only signal.)
     var tint: Color {
         switch self {
         case .good: return Theme.accent
-        case .warning: return .orange
-        case .critical: return .red
+        case .warning: return Theme.warning
+        case .critical: return Theme.critical
         }
     }
 }
@@ -130,7 +279,7 @@ enum Format {
 }
 
 // ============================================================
-// MARK: - shadcn-style components
+// MARK: - Shared components
 // ============================================================
 
 // MARK: Divider
@@ -138,8 +287,34 @@ enum Format {
 struct SHDivider: View {
     var body: some View {
         Rectangle()
-            .fill(Theme.border)
+            .fill(Theme.line)
             .frame(height: 1)
+    }
+}
+
+// MARK: Hairline surface
+
+extension View {
+    /// The surface of every group, tile and well: a hairline outline, no fill.
+    func shHairline(radius: CGFloat = Theme.groupRadius, color: Color = Theme.line) -> some View {
+        overlay(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(color, lineWidth: 1)
+        )
+    }
+}
+
+/// Outline of a pill. A rounded rectangle whose radius is clamped to half its
+/// height: the same shape as `Capsule`, whose inset stroke draws stray end caps
+/// when the view is rendered off screen.
+struct PillOutline: View {
+    var color: Color = Theme.lineStrong
+
+    private static let radius: CGFloat = 999
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Self.radius, style: .circular)
+            .strokeBorder(color, lineWidth: 1)
     }
 }
 
@@ -151,10 +326,7 @@ struct SHCard<Content: View>: View {
     var body: some View {
         content
             .padding(10)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
-                    .fill(Theme.groupFill)
-            )
+            .shHairline()
     }
 }
 
@@ -166,8 +338,7 @@ struct SHLabel: View {
 
     var body: some View {
         Text(text)
-            .shFont(11, weight: .semibold)
-            .foregroundColor(.secondary)
+            .shMeta()
     }
 }
 
@@ -175,22 +346,21 @@ struct SHLabel: View {
 
 struct SHBadge: View {
     let text: String
-    var color: Color = .primary
+    var color: Color = Theme.ink
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             Circle()
                 .fill(color)
                 .frame(width: 5, height: 5)
+                .shGlow(color.opacity(0.6), radius: 3)
             Text(text)
-                .shFont(11, weight: .medium)
+                .shFont(10, design: .monospaced)
+                .foregroundColor(Theme.inkSecondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(
-            Capsule()
-                .strokeBorder(Theme.border, lineWidth: 1)
-        )
+        .background(PillOutline())
     }
 }
 
@@ -204,15 +374,11 @@ struct SHTab: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .shFont(11, weight: isActive ? .semibold : .medium)
-                .foregroundColor(isActive ? .primary : .secondary)
+                .shFont(11, weight: isActive ? .medium : .regular)
+                .foregroundColor(isActive ? Theme.ink : Theme.inkTertiary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(isActive ? Color(nsColor: .controlBackgroundColor) : Color.clear)
-                        .shadow(color: isActive ? Color.black.opacity(0.06) : .clear, radius: 1, y: 1)
-                )
+                .background(Capsule().fill(isActive ? Theme.mutedHover : Color.clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -229,16 +395,12 @@ struct SHIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .shFont(11, weight: .medium)
-                .foregroundColor(.secondary)
+                .shFont(11, weight: .regular)
+                .foregroundColor(isHovered ? Theme.ink : Theme.inkSecondary)
                 .frame(width: 26, height: 26)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isHovered ? Theme.mutedHover : Color.clear)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(isHovered ? Theme.borderHover : Theme.border, lineWidth: 1)
+                    Circle()
+                        .strokeBorder(isHovered ? Theme.inkSecondary : Theme.lineStrong, lineWidth: 1)
                 )
                 .contentShape(Rectangle())
         }
@@ -253,6 +415,7 @@ enum SHButtonStyle {
     case primary, outline, ghost, success
 }
 
+/// Pill button. Primary is filled ink, outline a hairline capsule, ghost bare text.
 struct SHButton: View {
     let label: String
     var icon: String? = nil
@@ -263,7 +426,7 @@ struct SHButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 if isLoading {
                     ProgressView()
                         .controlSize(.mini)
@@ -271,23 +434,17 @@ struct SHButton: View {
                 }
                 if let icon {
                     Image(systemName: icon)
-                        .shFont(11, weight: .semibold)
+                        .shFont(10, weight: .medium)
                 }
                 Text(label)
-                    .shFont(11, weight: .medium)
+                    .shFont(11, weight: style == .primary ? .medium : .regular)
             }
             .foregroundColor(foreground)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, style == .ghost ? 8 : 12)
             .padding(.vertical, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(background)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: style == .ghost ? 0 : 1)
-            )
-            .contentShape(Rectangle())
+            .background(Capsule().fill(background))
+            .overlay(PillOutline(color: borderColor))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
@@ -295,28 +452,28 @@ struct SHButton: View {
 
     private var foreground: Color {
         switch style {
-        case .primary: return .white
-        case .outline: return .primary
-        case .ghost: return .secondary
-        case .success: return .green
+        case .primary: return Theme.canvas
+        case .outline: return Theme.ink
+        case .ghost: return isHovered ? Theme.ink : Theme.inkSecondary
+        case .success: return Theme.positive
         }
     }
 
     private var background: Color {
         switch style {
-        case .primary: return isHovered ? Theme.accent.opacity(0.9) : Theme.accent
-        case .outline: return isHovered ? Theme.mutedHover : Color.clear
-        case .ghost: return isHovered ? Theme.mutedHover : Color.clear
-        case .success: return .green.opacity(0.08)
+        case .primary: return isHovered ? Theme.ink.opacity(0.88) : Theme.ink
+        case .outline: return isHovered ? Theme.muted : Color.clear
+        case .ghost: return isHovered ? Theme.muted : Color.clear
+        case .success: return Theme.positive.opacity(0.08)
         }
     }
 
     private var borderColor: Color {
         switch style {
-        case .primary: return Theme.accent
-        case .outline: return isHovered ? Theme.borderHover : Theme.border
+        case .primary: return .clear
+        case .outline: return isHovered ? Theme.inkSecondary : Theme.lineStrong
         case .ghost: return .clear
-        case .success: return .green.opacity(0.2)
+        case .success: return Theme.positive.opacity(0.3)
         }
     }
 }
@@ -345,8 +502,11 @@ struct UsageRing<Center: View>: View {
     let fraction: Double          // 0...1
     let tint: Color
     var diameter: CGFloat = 136
-    var lineWidth: CGFloat = 12
+    var lineWidth: CGFloat = 7
     @ViewBuilder let center: Center
+
+    private static var glowOpacity: Double { 0.45 }
+    private static var glowRadius: CGFloat { 6 }
 
     var body: some View {
         ZStack {
@@ -356,6 +516,7 @@ struct UsageRing<Center: View>: View {
                 .trim(from: 0, to: CGFloat(min(max(fraction, 0), 1)))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .shGlow(tint.opacity(Self.glowOpacity), radius: Self.glowRadius)
                 .animation(.easeOut(duration: 0.6), value: fraction)
             center
         }
@@ -388,47 +549,49 @@ struct UsageBar: View {
 
 // MARK: Section header
 
+/// "— LIMITS": a short signal rule, then the section name as a mono label.
 struct SectionHeader: View {
     let title: String
     var trailing: String? = nil
 
     var body: some View {
-        HStack {
+        HStack(spacing: 8) {
+            SignalRule()
             Text(title)
-                .shFont(11, weight: .semibold)
-                .foregroundColor(.secondary)
+                .shMeta()
             Spacer()
             if let trailing {
                 Text(trailing)
-                    .shFont(11)
-                    .foregroundColor(.secondary)
+                    .shFont(10, design: .monospaced)
+                    .foregroundColor(Theme.inkTertiary)
+                    .lineLimit(1)
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 2)
+        .padding(.top, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
 // MARK: Inset group
 
-/// System Settings–style grouped container: one soft fill, rows split by hairlines.
+/// Grouped container: a hairline outline, rows split by hairlines.
 /// Put `GroupDivider()` between rows.
 struct InsetGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(spacing: 0) { content }
-            .padding(.horizontal, 10)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
-                    .fill(Theme.groupFill)
-            )
+            .padding(.horizontal, 12)
+            .shHairline()
     }
 }
 
 struct GroupDivider: View {
     var body: some View {
         Rectangle()
-            .fill(Theme.border)
+            .fill(Theme.line)
             .frame(height: 1)
     }
 }
@@ -440,31 +603,32 @@ struct InfoRow: View {
     let icon: String
     let title: String
     let value: String
-    var iconTint: Color = .secondary
-    var valueTint: Color = .primary
+    var iconTint: Color = Theme.inkTertiary
+    var valueTint: Color = Theme.ink
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
-                .shFont(11, weight: .medium)
+                .shFont(11, weight: .regular)
                 .foregroundColor(iconTint)
                 .frame(width: 16)
             Text(title)
                 .shFont(12)
             Spacer(minLength: 8)
             Text(value)
-                .shFont(12, weight: .medium, design: .monospaced)
+                .shFont(12, design: .monospaced)
                 .foregroundColor(valueTint)
                 .contentTransition(.numericText())
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 9)
         .accessibilityElement(children: .combine)
     }
 }
 
 // MARK: Sidebar button
 
-/// Icon-only navigation item for the left rail.
+/// Icon-only navigation item for the left rail. The active item gets the
+/// signal marker: a thin glowing line on the rail's leading edge.
 struct SidebarButton: View {
     let icon: String
     let label: String
@@ -472,20 +636,34 @@ struct SidebarButton: View {
     let action: () -> Void
     @State private var isHovered = false
 
+    private static let side: CGFloat = 32
+    private static let markerWidth: CGFloat = 2
+    private static let markerHeight: CGFloat = 18
+
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .shFont(14, weight: isActive ? .semibold : .regular)
-                .foregroundColor(isActive ? Theme.accent : (isHovered ? .primary : .secondary))
-                .frame(width: 32, height: 32)
+                .shFont(14, weight: isActive ? .regular : .light)
+                .foregroundColor(isActive || isHovered ? Theme.ink : Theme.inkTertiary)
+                .frame(width: Self.side, height: Self.side)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isActive ? Theme.accentMuted : (isHovered ? Theme.mutedHover : Color.clear))
+                        .fill(isHovered && !isActive ? Theme.muted : Color.clear)
                 )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+        .frame(width: Theme.sidebarWidth)
+        .overlay(alignment: .leading) {
+            if isActive {
+                Rectangle()
+                    .fill(Theme.signal)
+                    .frame(width: Self.markerWidth, height: Self.markerHeight)
+                    .shGlow(Theme.signalGlow, radius: 4)
+                    .accessibilityHidden(true)
+            }
+        }
         .help(label)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -494,40 +672,37 @@ struct SidebarButton: View {
 
 // MARK: Metric tile
 
-/// Small borderless number tile: caption above, value below, optional footnote.
+/// Small number tile: mono caption above, light value below, optional footnote.
 struct MetricTile: View {
     let label: String
     let value: String
     var footnote: String? = nil
-    var valueTint: Color = .primary
+    var valueTint: Color = Theme.ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .shFont(10, weight: .medium)
-                .foregroundColor(.secondary)
+                .shMeta(9)
+                .lineLimit(1)
             Text(value)
-                .shFont(15, weight: .semibold, design: .rounded)
+                .shDisplay(19)
                 .foregroundColor(valueTint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .contentTransition(.numericText())
             if let footnote {
                 Text(footnote)
-                    .shFont(10)
-                    .foregroundColor(.secondary)
+                    .shFont(10, design: .monospaced)
+                    .foregroundColor(Theme.inkTertiary)
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         // Fill the row's height so tiles with and without a footnote line up;
         // wrap rows of tiles in `MetricTileRow`.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
-                .fill(Theme.groupFill)
-        )
+        .shHairline()
         .accessibilityElement(children: .combine)
     }
 }
@@ -548,7 +723,7 @@ struct MetricTileRow<Content: View>: View {
 struct NoticeBanner: View {
     let icon: String
     let text: String
-    var tint: Color = .orange
+    var tint: Color = Theme.warning
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -558,16 +733,17 @@ struct NoticeBanner: View {
                 .padding(.top, 1)
             Text(text)
                 .shFont(11)
-                .foregroundColor(.primary.opacity(0.8))
+                .foregroundColor(Theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
         .background(
             RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
-                .fill(tint.opacity(0.1))
+                .fill(tint.opacity(0.06))
         )
+        .shHairline(color: tint.opacity(0.3))
         .accessibilityElement(children: .combine)
     }
 }
@@ -585,13 +761,13 @@ struct MessageState: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: icon)
-                .shFont(26, weight: .light)
-                .foregroundColor(.secondary)
+                .shFont(26, weight: .ultraLight)
+                .foregroundColor(Theme.inkTertiary)
             Text(title)
-                .shFont(13, weight: .semibold)
+                .shDisplay(16, weight: .regular)
             Text(message)
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -615,26 +791,19 @@ struct SegmentedTabs<Option: Hashable>: View {
                     selection = option
                 } label: {
                     Text(label(option))
-                        .shFont(11, weight: isSelected ? .semibold : .medium)
-                        .foregroundColor(isSelected ? .primary : .secondary)
+                        .shFont(11, weight: isSelected ? .medium : .regular)
+                        .foregroundColor(isSelected ? Theme.ink : Theme.inkTertiary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(isSelected ? Color(nsColor: .controlBackgroundColor) : Color.clear)
-                                .shadow(color: isSelected ? Color.black.opacity(0.08) : .clear, radius: 1, y: 1)
-                        )
+                        .background(Capsule().fill(isSelected ? Theme.mutedHover : Color.clear))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Theme.groupFill)
-        )
+        .padding(3)
+        .background(PillOutline(color: Theme.line))
     }
 }
 
@@ -648,7 +817,7 @@ struct SearchField: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .shFont(11)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
             TextField(placeholder, text: $text)
                 .shFont(12)
                 .textFieldStyle(.plain)
@@ -658,18 +827,15 @@ struct SearchField: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 .buttonStyle(.plain)
                 .help("Clear search")
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Theme.groupFill)
-        )
+        .background(PillOutline(color: Theme.line))
     }
 }
 
@@ -683,11 +849,13 @@ struct FilterChip: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .shFont(11, weight: isSelected ? .semibold : .regular)
-                .foregroundColor(isSelected ? Theme.accent : .secondary)
-                .padding(.horizontal, 9)
+                .shFont(11, weight: isSelected ? .medium : .regular)
+                .foregroundColor(isSelected ? Theme.canvas : Theme.inkSecondary)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(Capsule().fill(isSelected ? Theme.accentMuted : Theme.groupFill))
+                .background(Capsule().fill(isSelected ? Theme.ink : Color.clear))
+                .overlay(PillOutline(color: isSelected ? Color.clear : Theme.lineStrong))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -704,12 +872,12 @@ struct PluginIconTile: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(isHighlighted ? Theme.accentMuted : Theme.muted)
+            .strokeBorder(isHighlighted ? Theme.accent.opacity(0.45) : Theme.line, lineWidth: 1)
             .frame(width: size, height: size)
             .overlay(
                 Image(systemName: icon)
-                    .shFont(size * 0.45, weight: .medium)
-                    .foregroundColor(isHighlighted ? Theme.accent : .secondary)
+                    .shFont(size * 0.43, weight: .regular)
+                    .foregroundColor(isHighlighted ? Theme.accent : Theme.inkTertiary)
             )
             .accessibilityHidden(true)
     }
@@ -724,13 +892,13 @@ struct BackButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 Image(systemName: "chevron.left")
-                    .shFont(11, weight: .semibold)
+                    .shFont(10, weight: .medium)
                 Text(title)
-                    .shFont(12, weight: .medium)
+                    .shFont(12)
             }
-            .foregroundColor(Theme.accent)
+            .foregroundColor(Theme.inkSecondary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -754,14 +922,14 @@ struct SettingRow<Trailing: View>: View {
                 if let subtitle {
                     Text(subtitle)
                         .shFont(10)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 8)
             trailing
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 10)
     }
 }
 
@@ -795,10 +963,10 @@ struct StackedSettingRow<Control: View>: View {
             if let footnote {
                 Text(footnote)
                     .shFont(10, design: .monospaced)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 9)
+        .padding(.vertical, 10)
     }
 }

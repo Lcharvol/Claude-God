@@ -161,10 +161,10 @@ struct ExtraUsageBurndownChart: View {
             HStack {
                 Text("Pace today")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 Spacer()
                 Text(paceText)
-                    .shFont(11, weight: .semibold, design: .monospaced)
+                    .shFont(11, weight: .medium, design: .monospaced)
                     .foregroundColor(paceColor)
             }
             .accessibilityElement(children: .combine)
@@ -180,7 +180,7 @@ struct ExtraUsageBurndownChart: View {
             ForEach([0, summary.daysInMonth], id: \.self) { day in
                 LineMark(x: .value("Day", day), y: .value("Spend", summary.idealCents(atDay: day) / 100),
                          series: .value("Series", "Pace"))
-                    .foregroundStyle(Color.secondary.opacity(0.6))
+                    .foregroundStyle(Theme.inkTertiary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
             }
 
@@ -196,7 +196,7 @@ struct ExtraUsageBurndownChart: View {
             }
 
             RuleMark(x: .value("Today", summary.today))
-                .foregroundStyle(Color.secondary.opacity(0.25))
+                .foregroundStyle(Theme.inkTertiary.opacity(0.25))
                 .lineStyle(StrokeStyle(lineWidth: 1))
 
             PointMark(x: .value("Day", summary.today), y: .value("Spend", summary.spentCents / 100))
@@ -217,7 +217,7 @@ struct ExtraUsageBurndownChart: View {
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 2)) { value in
-                AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
+                AxisGridLine().foregroundStyle(Theme.ink.opacity(0.06))
                 AxisValueLabel {
                     if let dollars = value.as(Double.self) {
                         Text(String(format: "$%.0f", dollars)).font(axisFont)

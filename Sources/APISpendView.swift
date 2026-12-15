@@ -69,7 +69,7 @@ struct APISpendTabView: View {
                     ProgressView().controlSize(.small)
                     Text("Loading API spend…")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
@@ -125,7 +125,7 @@ struct APISpendTabView: View {
     }
 
     private func errorBanner(_ error: APISpend.FetchError) -> some View {
-        NoticeBanner(icon: "exclamationmark.triangle.fill", text: error.localizedDescription, tint: .orange)
+        NoticeBanner(icon: "exclamationmark.triangle.fill", text: error.localizedDescription, tint: Theme.warning)
     }
 
     // MARK: Content
@@ -148,14 +148,13 @@ struct APISpendTabView: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("API spend · last 30 days")
-                    .shFont(11, weight: .medium)
-                    .foregroundColor(.secondary)
+                    .shMeta()
                 Text(APISpendFormat.cost(summary.month))
-                    .shFont(32, weight: .bold, design: .rounded)
+                    .shDisplay(40)
                     .contentTransition(.numericText())
                 Text(summary.keys.count == 1 ? "1 key with spend" : "\(summary.keys.count) keys with spend")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
             .accessibilityElement(children: .combine)
 
@@ -165,7 +164,7 @@ struct APISpendTabView: View {
                         .frame(height: 56)
                     Text("Daily, UTC")
                         .shFont(9)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
         }
@@ -179,7 +178,7 @@ struct APISpendTabView: View {
                 if summary.keys.isEmpty {
                     Text("No API spend in the last 30 days.")
                         .shFont(11)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 10)
                 } else {
@@ -196,7 +195,7 @@ struct APISpendTabView: View {
         HStack(alignment: .top, spacing: 8) {
             Text(freshnessText(summary))
                 .shFont(10)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             SHButton(
@@ -235,7 +234,7 @@ private struct APIKeySpendRow: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "key")
                 .shFont(11, weight: .medium)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .frame(width: 16)
                 .padding(.top, 1)
 
@@ -248,25 +247,25 @@ private struct APIKeySpendRow: View {
                     if let hint = key.partialKeyHint {
                         Text(hint)
                             .shFont(10, design: .monospaced)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .lineLimit(1)
                     }
                     if !key.isActive, let status = key.status {
                         Text(status)
                             .shFont(10, weight: .medium)
-                            .foregroundColor(.orange)
+                            .foregroundColor(Theme.warning)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
-                            .background(Capsule().fill(Color.orange.opacity(0.1)))
+                            .background(PillOutline(color: Theme.warning.opacity(0.35)))
                     }
                     Spacer(minLength: 4)
                     Text(APISpendFormat.cost(key.month))
-                        .shFont(12, weight: .semibold, design: .monospaced)
+                        .shFont(12, weight: .medium, design: .monospaced)
                 }
                 UsageBar(fraction: share, tint: Theme.accent.opacity(0.75))
                 Text("Today \(APISpendFormat.cost(key.today)) · 7d \(APISpendFormat.cost(key.week)) · \(Int((share * 100).rounded()))% of total")
                     .shFont(10)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
             }
         }
         .padding(.vertical, 8)
@@ -288,7 +287,7 @@ struct AdminKeySettingsCard: View {
                 if spend.hasAdminKey {
                     SettingRow(title: "Admin key", subtitle: "Stored in your Keychain. Spend shows in the API tab.") {
                         HStack(spacing: 6) {
-                            SHBadge(text: "Set", color: .green)
+                            SHBadge(text: "Set", color: Theme.positive)
                             SHButton(label: "Remove", icon: "trash", style: .ghost) { spend.removeAdminKey() }
                         }
                     }
@@ -298,7 +297,7 @@ struct AdminKeySettingsCard: View {
                             .shFont(12)
                         Text("Paste an Admin API key to see spend per API key in the API tab. The app only reads cost data, and the key stays in your Keychain.")
                             .shFont(10)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 6) {
                             SecureField(spend.backend.keyPlaceholder, text: $draft)
@@ -311,7 +310,7 @@ struct AdminKeySettingsCard: View {
                         if let validationError {
                             Text(validationError)
                                 .shFont(11)
-                                .foregroundColor(.orange)
+                                .foregroundColor(Theme.warning)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -356,12 +355,12 @@ struct AdminKeyGuide: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .shFont(9, weight: .semibold)
+                        .shFont(9, weight: .medium)
                     Text("How to get an Admin key")
-                        .shFont(11, weight: .semibold)
+                        .shFont(11, weight: .medium)
                     Spacer()
                 }
-                .foregroundColor(.primary.opacity(0.7))
+                .foregroundColor(Theme.ink.opacity(0.7))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -377,16 +376,16 @@ struct AdminKeyGuide: View {
     private func stepRow(_ step: SpendGuideStep) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text("\(step.id)")
-                .shFont(10, weight: .bold, design: .monospaced)
-                .foregroundColor(.secondary)
+                .shFont(10, weight: .medium, design: .monospaced)
+                .foregroundColor(Theme.inkTertiary)
                 .frame(width: 16, height: 16)
-                .background(Circle().strokeBorder(Color.primary.opacity(0.15), lineWidth: 1))
+                .background(Circle().strokeBorder(Theme.ink.opacity(0.15), lineWidth: 1))
             VStack(alignment: .leading, spacing: 3) {
                 Text(step.title)
                     .shFont(11, weight: .medium)
                 Text(step.detail)
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let link = step.link, let url = URL(string: link.url) {
                     Button {
@@ -397,7 +396,7 @@ struct AdminKeyGuide: View {
                             Image(systemName: "arrow.up.right")
                         }
                         .shFont(11, weight: .medium)
-                        .foregroundColor(.accentColor)
+                        .foregroundColor(Theme.accent)
                     }
                     .buttonStyle(.plain)
                 }

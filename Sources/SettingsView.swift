@@ -43,7 +43,7 @@ struct SettingsView: View {
                     subtitle: isConnected ? "via \(manager.credentialSource.rawValue)" : "Sign in through your browser to load usage."
                 ) {
                     if isConnected {
-                        SHBadge(text: "Active", color: .green)
+                        SHBadge(text: "Active", color: Theme.positive)
                     } else {
                         SHButton(
                             label: manager.isAutoReconnecting ? "Signing in…" : "Sign in",
@@ -91,14 +91,14 @@ struct SettingsView: View {
             let isActive = index == manager.activeAccountIndex
             HStack(spacing: 8) {
                 Circle()
-                    .fill(isActive ? Color.green : Theme.borderHover)
+                    .fill(isActive ? Theme.positive : Theme.borderHover)
                     .frame(width: 7, height: 7)
                     .frame(width: 16)
                 Text(account.label)
                     .shFont(12, weight: isActive ? .medium : .regular)
                 Text(account.configDir == nil ? "default" : "profile")
                     .shFont(10)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 Spacer()
                 if !isActive {
                     SHButton(label: "Switch", style: .ghost) {
@@ -203,7 +203,7 @@ struct SettingsView: View {
         let quotaOptions = manager.ringQuotaOptions.map(\.label)
         Text("Pick up to 3 quotas for the concentric rings.")
             .shFont(10)
-            .foregroundColor(.secondary)
+            .foregroundColor(Theme.inkTertiary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 8)
         ForEach(0..<Self.ringSlotCount, id: \.self) { slot in
@@ -261,7 +261,7 @@ struct SettingsView: View {
                             Spacer()
                             Text("\(Int(manager.notificationThreshold))% left")
                                 .shFont(11, design: .monospaced)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                         Slider(value: $manager.notificationThreshold, in: 5...50, step: 5)
                             .controlSize(.small)
@@ -284,7 +284,7 @@ struct SettingsView: View {
             HStack(spacing: 4) {
                 Text("$")
                     .shFont(12)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 TextField("Not set", value: Binding(
                     get: { manager.dailyBudget > 0 ? manager.dailyBudget : nil },
                     set: { manager.dailyBudget = $0 ?? 0 }
@@ -294,7 +294,7 @@ struct SettingsView: View {
                     .frame(width: 70)
                 Text("/ day")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 if manager.dailyBudget > 0 {
                     SHIconButton(icon: "xmark") {
                         manager.dailyBudget = 0
@@ -321,7 +321,7 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Image(systemName: "bell")
                     .shFont(11)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .frame(width: 16)
                 Text(rule.quotaLabel)
                     .shFont(12)
@@ -329,7 +329,7 @@ struct SettingsView: View {
                 Spacer()
                 Text("at \(Int(rule.threshold))%")
                     .shFont(11, design: .monospaced)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 SHIconButton(icon: "xmark") {
                     manager.customAlertRules.remove(at: index)
                 }
@@ -364,10 +364,10 @@ struct SettingsView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "doc.text")
                             .shFont(10)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                         Text(UsageExporter.usageFileURL.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
                             .shFont(10, design: .monospaced)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer()
@@ -394,7 +394,7 @@ struct SettingsView: View {
             subtitle: "Adds a live \"session · weekly · today\" line to every Claude Code prompt."
         ) {
             if manager.statuslineInstalled {
-                SHBadge(text: "Installed", color: .green)
+                SHBadge(text: "Installed", color: Theme.positive)
             } else {
                 SHButton(label: "Install", icon: "terminal", style: .outline) {
                     guard UsageExporter.installStatuslineScript() != nil else { return }
@@ -408,10 +408,10 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Add this to ~/.claude/settings.json:")
                     .shFont(10)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 Text(UsageExporter.statuslineConfigSnippet)
                     .shFont(10, design: .monospaced)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -488,12 +488,12 @@ struct SettingsView: View {
                         .shFont(12)
                     Text(Self.shortcutLegend)
                         .shFont(10, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !HotkeyManager.shared.isRegistered {
                         Label("⌥⌘C hotkey failed to register", systemImage: "exclamationmark.triangle")
                             .shFont(11)
-                            .foregroundColor(.orange)
+                            .foregroundColor(Theme.warning)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

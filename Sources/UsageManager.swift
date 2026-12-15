@@ -309,6 +309,8 @@ class UsageManager: ObservableObject {
 
     func installUpdate() { updater.install() }
     func checkForUpdates() { updater.check() }
+    /// Re-checks for a release unless one was checked within the last hour.
+    func checkForUpdatesIfDue() { updater.checkIfDue() }
 
     // MARK: - Données d'utilisation
 
@@ -834,6 +836,7 @@ class UsageManager: ObservableObject {
     private var activeSessionTimer: AnyCancellable?
     private var reconnectPollTimer: AnyCancellable?
     private var expiredCredentialTimer: AnyCancellable?
+    private var updateCheckTimer: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
     private var statsWorkItem: DispatchWorkItem?
     private var timelineWorkItem: DispatchWorkItem?
@@ -991,6 +994,7 @@ class UsageManager: ObservableObject {
         setupCountdownTimer()
         setupAutoRefresh()
         setupActiveSessionDetection()
+        setupPeriodicUpdateCheck()
         setupWakeObserver()
         isGitAvailable = GitAnalyzer.isGitAvailable()
 
@@ -1232,6 +1236,18 @@ class UsageManager: ObservableObject {
             dailyTrend: Array(dailyTrend),
             byModel: byModel
         )
+    }
+
+    // MARK: - Update checks
+
+    /// The app usually stays running for days, so checking only at launch
+    /// would never surface a release published while it runs.
+    private func setupPeriodicUpdateCheck() {
+        updateCheckTimer = Timer.publish(every: UpdateChecker.periodicCheckInterval, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                self?.checkForUpdatesIfDue()
+            }
     }
 
     // MARK: - Active session detection

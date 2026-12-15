@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.28.0] - 2026-12-15
+
+### Added
+- **API tab: spend per Anthropic API key** — money spent through API keys (other apps, scripts, CI) belongs to the Console organization and didn't show up anywhere in the app. A new **API** tab (⌘5; Extensions moves to ⌘6) shows spend for today / 7 days / 30 days, a 30-day daily chart (UTC), and one row per key with its name, hint, inactive or archived badge, share of the total, and today's and 7-day spend; usage that didn't go through a key (Console workbench) gets its own row. The data comes from the Admin API's Usage and Cost endpoint, so it needs an **Admin API key** (`sk-ant-admin…`), pasted under Settings → "API key spend" and stored in the Keychain (this-device-only, never written to the URL cache). Individual Console accounts can't use the Admin API until the org is converted to a team organization; an in-app four-step guide covers that, and 401 / 403 / 404 errors each say which step is missing. Anthropic refreshes this data every few hours and it can lag up to 24h, so the tab refetches at most every 15 minutes and shows when the data was last refreshed ([#58](https://github.com/Lcharvol/Claude-God/pull/58))
+
+### Fixed
+- **The desktop widget never appeared in the widget gallery** — release builds without notarization secrets skipped code signing entirely, so the widget extension shipped with only a linker ad-hoc signature and no entitlements. WidgetKit only loads sandboxed extensions, so macOS never registered it. The widget is now sandboxed, with a read-only exception for the shared preferences the app writes, and ad-hoc builds sign it so the entitlements are embedded ([#59](https://github.com/Lcharvol/Claude-God/pull/59), fixes [#52](https://github.com/Lcharvol/Claude-God/issues/52))
+- **The ROI tab was empty for sessions run in git worktrees** — sessions were mapped to repos by decoding the `~/.claude/projects` directory name, but `/` and `.` both encode to `-`, so `.claude/worktrees/…` paths never resolved; and even when they did, each worktree counted as its own repo and `git log` only read the main checkout's branch. Sessions now use the `cwd` recorded in their JSONL, every worktree maps to its main repository, commits are read with `--all` (rebased or cherry-picked copies are dropped), and the author filter matches both your git `user.email` and `user.name`, so commits made under another address (e.g. GitHub squash merges) count too. Matching also no longer skips an earlier, longer session that still covered a commit ([#60](https://github.com/Lcharvol/Claude-God/pull/60))
+
 ## [2.27.1] - 2026-11-17
 
 ### Fixed

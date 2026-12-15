@@ -65,6 +65,7 @@
 | | Compact mode | Minimal UI showing just percentages |
 | | Notifications | Alert when usage exceeds configurable threshold |
 | | Launch at login | Start automatically with macOS |
+| **API** | Spend per API key | Today / 7d / 30d spend, daily chart and per-key breakdown via an Admin API key |
 | **Extensions** | Plugin marketplace | Browse, search, and install Claude Code plugins directly from the app |
 | | Category filter | Filter plugins by category (Development, Productivity, Database, etc.) |
 | | Install counts | See plugin popularity with download stats |
@@ -163,6 +164,11 @@ git tag v2.8.0 && git push origin v2.8.0
 ```
 
 ## Changelog
+
+### v2.28.0
+- **Added**: API tab — spend per Anthropic API key (today / 7 days / 30 days, daily chart, per-key breakdown) from the Admin API, with an Admin key stored in the Keychain and an in-app setup guide ([#58](https://github.com/Lcharvol/Claude-God/pull/58))
+- **Fixed**: The desktop widget never showed up in the widget gallery; it is now sandboxed and signed so macOS registers it ([#59](https://github.com/Lcharvol/Claude-God/pull/59), fixes [#52](https://github.com/Lcharvol/Claude-God/issues/52))
+- **Fixed**: The ROI tab was empty for sessions run in git worktrees; sessions now map to their main repository and commits on worktree branches are counted ([#60](https://github.com/Lcharvol/Claude-God/pull/60))
 
 ### v2.27.1
 - **Fixed**: OAuth tokens were stored in plaintext in the app's on-disk URL cache, and refreshed credentials were visible in `ps`. Requests now skip the URL cache, leftover cache files are purged at launch, and Keychain writes go through stdin ([#57](https://github.com/Lcharvol/Claude-God/pull/57), fixes [#55](https://github.com/Lcharvol/Claude-God/issues/55))

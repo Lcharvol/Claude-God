@@ -169,6 +169,9 @@ git tag v2.8.0 && git push origin v2.8.0
 
 ## Changelog
 
+### v2.30.1
+- **Fixed**: Codex calls run through Amazon Bedrock, Azure or another vendor are no longer counted as ChatGPT plan usage; they're listed under "Billed elsewhere" [#65](https://github.com/Lcharvol/Claude-God/pull/65)
+
 ### v2.30.0
 - **Added**: ChatGPT (Codex CLI) and Gemini (Gemini CLI) subscriptions next to Claude — limits, analytics, timeline, ROI and the widget all switch between providers, and the app works without a Claude account [#64](https://github.com/Lcharvol/Claude-God/pull/64)
 - **Added**: API spend per OpenAI API key, with an OpenAI Admin key [#64](https://github.com/Lcharvol/Claude-God/pull/64)

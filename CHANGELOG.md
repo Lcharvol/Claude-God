@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.30.1] - 2026-12-15
+
+### Fixed
+- **Codex usage through another vendor was counted as ChatGPT usage** — a Codex CLI set to run on Amazon Bedrock, Azure, OpenRouter or a local model (`model_provider` in `~/.codex/config.toml`) doesn't use the ChatGPT plan, but its calls showed up as the plan's "API-equivalent spend", next to a quota at 0%. Each Codex session now records which vendor it went through. The Usage tab totals only the plan's calls and lists the others under **Billed elsewhere** ("Via Amazon Bedrock"). Analytics says how much of its figures another vendor billed. Timeline and ROI still include those sessions [#65](https://github.com/Lcharvol/Claude-God/pull/65)
+
 ## [2.30.0] - 2026-12-15
 
 ### Added

@@ -12,6 +12,11 @@
 // Newer CLIs also write one `token_usage_record` line per model response,
 // with that response's own usage; when a file has those, they are used instead.
 // Rollouts older than a week get zstd-compressed (`.jsonl.zst`) and are not read.
+//
+// The CLI can also be pointed at another vendor (`model_provider` in
+// config.toml: Amazon Bedrock, Azure, a local model…). Those calls don't count
+// against the ChatGPT plan, so each event records the route from `session_meta`
+// / `turn_context` and is kept out of the subscription's figures.
 
 import Foundation
 
@@ -31,12 +36,18 @@ enum CodexLogParser {
     private struct Payload: Decodable {
         let type: String?
         let model: String?
+        let modelProvider: String?
         let cwd: String?
         let info: Info?
         let usage: Usage?
         let message: String?
         let role: String?
         let content: [ContentItem]?
+
+        enum CodingKeys: String, CodingKey {
+            case type, model, cwd, info, usage, message, role, content
+            case modelProvider = "model_provider"
+        }
     }
 
     private struct ContentItem: Decodable {
@@ -92,12 +103,39 @@ enum CodexLogParser {
         var isEmpty: Bool { inputTokens == 0 && outputTokens == 0 }
     }
 
+    // MARK: - Routes
+
+    /// Codex's built-in provider ids that bill through the ChatGPT sign-in.
+    static let subscriptionProviders: Set<String> = ["openai", "chatgpt"]
+
+    /// Display names of the providers Codex ships with or documents.
+    static let providerNames: [String: String] = [
+        "amazon-bedrock": "Amazon Bedrock",
+        "bedrock": "Amazon Bedrock",
+        "azure": "Azure OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama (local)",
+        "lmstudio": "LM Studio (local)",
+        "oss": "Local model",
+        "mistral": "Mistral",
+        "gemini": "Google Gemini",
+    ]
+
+    /// Who bills a call made through `modelProvider`; nil when it is the
+    /// ChatGPT route (or unknown, which is the CLI's default).
+    static func billingRoute(ofProvider modelProvider: String?) -> String? {
+        guard let id = modelProvider?.trimmingCharacters(in: .whitespaces).lowercased(),
+              !id.isEmpty, !subscriptionProviders.contains(id) else { return nil }
+        return providerNames[id] ?? modelProvider
+    }
+
     // MARK: - Parsing
 
     /// Parse one rollout file's text. Pure: no I/O.
     static func events(in text: String, sessionID: String = "codex") -> [UsageEvent] {
         let decoder = JSONDecoder()
         var model = "unknown"
+        var route: String?
         var project: String?
         var topic: String?
         var previousTotal = Usage.zero
@@ -113,7 +151,8 @@ enum CodexLogParser {
                        topic: topic,
                        inputTokens: usage.inputTokens,
                        cachedInputTokens: usage.cachedInputTokens,
-                       outputTokens: usage.outputTokens)
+                       outputTokens: usage.outputTokens,
+                       billedVia: route)
         }
 
         text.enumerateLines { rawLine, _ in
@@ -128,6 +167,7 @@ enum CodexLogParser {
             switch line.type {
             case "session_meta", "turn_context":
                 if let m = line.payload?.model { model = m }
+                if let provider = line.payload?.modelProvider { route = billingRoute(ofProvider: provider) }
                 if let cwd = line.payload?.cwd { project = cwd }
             case "event_msg" where line.payload?.type == "user_message":
                 if topic == nil { topic = TopicText.clean(line.payload?.message) }

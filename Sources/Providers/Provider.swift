@@ -132,8 +132,13 @@ struct UsageEvent {
     let inputTokens: Int
     let cachedInputTokens: Int
     let outputTokens: Int
+    /// Who billed this call when it didn't go through the provider's own
+    /// subscription, e.g. "Amazon Bedrock" for a Codex CLI pointed at Bedrock.
+    /// nil = the subscription (or the CLI's default route).
+    let billedVia: String?
 
     var totalTokens: Int { inputTokens + outputTokens }
+    var isOnSubscription: Bool { billedVia == nil }
 }
 
 /// Spend and volume per model over a period, derived from `UsageEvent`s.
@@ -145,23 +150,49 @@ struct LocalUsageSummary {
         var id: String { model }
     }
 
+    /// Usage that went through another vendor (`UsageEvent.billedVia`), kept
+    /// out of the subscription's figures because that vendor bills for it.
+    struct RouteLine: Identifiable, Equatable {
+        let route: String
+        let tokens: Int
+        let cost: Double
+        var id: String { route }
+    }
+
     let todayCost: Double
     let todayTokens: Int
     let monthCost: Double
     let monthTokens: Int
     let byModel: [ModelLine]
+    /// Usage billed by other vendors, costliest first. Not in the totals above.
+    let billedElsewhere: [RouteLine]
     let lastActivity: Date?
 
     static let empty = LocalUsageSummary(todayCost: 0, todayTokens: 0, monthCost: 0,
-                                         monthTokens: 0, byModel: [], lastActivity: nil)
+                                         monthTokens: 0, byModel: [], billedElsewhere: [],
+                                         lastActivity: nil)
 
-    var isEmpty: Bool { monthTokens == 0 }
+    var isEmpty: Bool { monthTokens == 0 && billedElsewhere.isEmpty }
+
+    /// Totals per billing vendor, costliest first.
+    static func routeLines(_ routed: [PricedUsageEvent]) -> [RouteLine] {
+        let groups: [String: [PricedUsageEvent]] = Dictionary(grouping: routed) { $0.event.billedVia ?? "" }
+        let lines: [RouteLine] = groups.map { route, rows in
+            let tokens: Int = rows.map(\.event.totalTokens).reduce(0, +)
+            let cost: Double = rows.map(\.cost).reduce(0, +)
+            return RouteLine(route: route, tokens: tokens, cost: cost)
+        }
+        return lines.sorted { ($0.cost, $0.tokens) > ($1.cost, $1.tokens) }
+    }
 
     /// Aggregate priced events: today's and the whole window's totals plus a
-    /// per-model breakdown, costliest first.
-    static func summarize(_ priced: [PricedUsageEvent],
+    /// per-model breakdown, costliest first — for the subscription only.
+    /// Calls billed through another vendor are totalled per vendor instead.
+    static func summarize(_ all: [PricedUsageEvent],
                           now: Date = Date(),
                           calendar: Calendar = .current) -> LocalUsageSummary {
+        let priced = all.filter(\.event.isOnSubscription)
+        let elsewhere = routeLines(all.filter { !$0.event.isOnSubscription })
         let todayStart = calendar.startOfDay(for: now)
         let today = priced.filter { $0.event.timestamp >= todayStart }
         let byModel = Dictionary(grouping: priced, by: { $0.event.model })
@@ -177,7 +208,8 @@ struct LocalUsageSummary {
             monthCost: priced.map(\.cost).reduce(0, +),
             monthTokens: priced.map(\.event.totalTokens).reduce(0, +),
             byModel: byModel,
-            lastActivity: priced.map(\.event.timestamp).max()
+            billedElsewhere: elsewhere,
+            lastActivity: all.map(\.event.timestamp).max()
         )
     }
 }

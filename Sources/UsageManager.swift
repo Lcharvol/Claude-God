@@ -454,6 +454,11 @@ class UsageManager: ObservableObject {
         providers.state(for: selectedProvider).analytics
     }
 
+    /// Usage of the selected provider's CLI that another vendor billed; empty for Claude.
+    var displayedBilledElsewhere: [LocalUsageSummary.RouteLine] {
+        isShowingClaude ? [] : providers.state(for: selectedProvider).localUsage.billedElsewhere
+    }
+
     // What Analytics renders for the selected provider. Claude's come from the
     // JSONL scan; the others are precomputed by ProvidersManager on refresh.
     var displayedTodayStats: UsageStats { isShowingClaude ? todayStats : selectedProviderAnalytics.today }

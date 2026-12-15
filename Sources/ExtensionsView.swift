@@ -1212,13 +1212,15 @@ struct ExtensionsView: View {
         .padding(.vertical, 10)
     }
 
-    /// "Development · 12.3k installs · claude-plugins-official"
+    /// "Development · 12.3k installs · claude-plugins-official". The count is left
+    /// out when it is 0: that means Claude Code hasn't cached counts, not no installs.
     static func metaLine(_ plugin: MarketplacePlugin) -> String {
-        [
-            plugin.displayCategory.capitalized,
-            "\(PluginManager.formatInstallCount(plugin.installCount)) installs",
-            plugin.marketplace,
-        ].joined(separator: " · ")
+        let installs = plugin.installCount > 0
+            ? "\(PluginManager.formatInstallCount(plugin.installCount)) installs"
+            : nil
+        return [plugin.displayCategory.capitalized, installs, plugin.marketplace]
+            .compactMap { $0 }
+            .joined(separator: " · ")
     }
 
     @ViewBuilder

@@ -17,14 +17,14 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshot-usage.png" width="320" alt="Usage — quota cards with progress bars">
+  <img src="assets/screenshot-usage.png" width="320" alt="Usage — session ring, burn-rate hint and per-model limits">
   &nbsp;&nbsp;
-  <img src="assets/screenshot-analytics.png" width="320" alt="Analytics — cost breakdown, sparkline, models">
+  <img src="assets/screenshot-analytics.png" width="320" alt="Analytics — 30-day spend, trend, models and projects">
 </p>
 <p align="center">
-  <img src="assets/screenshot-timeline.png" width="320" alt="Timeline — session history with topics and costs">
+  <img src="assets/screenshot-timeline.png" width="320" alt="Timeline — the day's sessions on a 24-hour strip with topics and costs">
   &nbsp;&nbsp;
-  <img src="assets/screenshot-roi.png" width="320" alt="ROI — return on investment analysis">
+  <img src="assets/screenshot-roi.png" width="320" alt="ROI — cost per assisted commit, commits per day and projects">
 </p>
 <p align="center">
   <img src="assets/screenshot-extensions-discover.png" width="320" alt="Extensions — discover and install plugins">
@@ -44,7 +44,7 @@
 
 | | Feature | Description |
 |---|---|---|
-| **Quotas** | Progress bars | Animated bars for session (5h), weekly, Sonnet & Opus quotas |
+| **Quotas** | Session ring | The 5-hour session as a big ring, weekly, Opus & Sonnet limits as grouped rows |
 | | Dynamic icon | Menu bar icon and text turn green/orange/red based on worst quota (toggle in Settings) |
 | | Live countdown | Real-time timer showing when quotas reset |
 | | Burn rate | Predicts when you'll hit the limit based on current velocity |
@@ -55,13 +55,15 @@
 | | Sparkline chart | Interactive usage trend (7/14/30 days) with hover tooltips |
 | | Model breakdown | Per-model cost and token usage with totals |
 | | Daily budget | Set a $/day target with progress tracking |
+| | Day timeline | Each day's sessions on a 24-hour strip, with topic, duration, cost and model |
+| | ROI | Cost per assisted commit and per changed line, per project and per model |
 | | Export CSV | Save daily cost & token data as CSV |
 | | Copy stats | One-click copy of formatted stats to clipboard |
 | **Live** | Active session | Detects when Claude Code is running (green dot) |
 | | Auto-credentials | File watcher auto-detects `claude login` |
 | | Reset notification | Get notified when quotas reset |
 | **Settings** | Auto-refresh | Configurable interval (1, 2, 5, 10 min) |
-| | Menu bar modes | Icon only, Session %, Timer, All quotas |
+| | Menu bar modes | Icon, Rings, Session %, Timer, All quotas, Session + Week |
 | | Compact mode | Minimal UI showing just percentages |
 | | Notifications | Alert when usage exceeds configurable threshold |
 | | Launch at login | Start automatically with macOS |
@@ -71,7 +73,8 @@
 | | Install counts | See plugin popularity with download stats |
 | | Manage plugins | Toggle enabled/disabled, uninstall, check for updates |
 | | Plugin UI | Installed plugins with custom UI (e.g. claude-mem) open inline detail views |
-| **Design** | shadcn/ui style | Flat, minimal, bordered cards with hover effects |
+| **Design** | Icon rail | Tabs, refresh, settings and quit in a left rail (⌘1–⌘6, ⌘R) |
+| | One number per tab | Each tab leads with the figure that matters, details grouped below |
 | | Dark & Light | Adapts to system appearance automatically |
 | | Accessibility | VoiceOver labels on all interactive elements |
 

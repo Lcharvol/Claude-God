@@ -19,7 +19,40 @@ private enum APISpendFormat {
 
 // MARK: - Tab
 
-/// API tab: 30-day API spend as the hero, its daily trend, then spend per key.
+/// API tab: a vendor switch (Anthropic / OpenAI / Gemini), then that vendor's spend.
+struct APISpendProvidersView: View {
+    @ObservedObject var manager: UsageManager
+    let openSettings: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SegmentedTabs(options: ProviderID.allCases, selection: $manager.selectedSpendProvider) {
+                Self.vendorName($0)
+            }
+            if let spend = manager.spendManager(for: manager.selectedSpendProvider) {
+                APISpendTabView(spend: spend, openSettings: openSettings)
+                    .id(manager.selectedSpendProvider)
+            } else {
+                MessageState(
+                    icon: "key.slash",
+                    title: "No spend API for Gemini",
+                    message: "Gemini API costs are billed through Google Cloud.\nSee them in Cloud Billing reports, or export billing\ndata to BigQuery.",
+                    verticalPadding: 24
+                )
+            }
+        }
+    }
+
+    static func vendorName(_ provider: ProviderID) -> String {
+        switch provider {
+        case .anthropic: return "Anthropic"
+        case .openai: return "OpenAI"
+        case .gemini: return "Gemini"
+        }
+    }
+}
+
+/// API spend for one vendor: 30-day spend as the hero, its daily trend, then spend per key.
 struct APISpendTabView: View {
     @ObservedObject var spend: APISpendManager
     let openSettings: () -> Void
@@ -74,7 +107,7 @@ struct APISpendTabView: View {
             MessageState(
                 icon: "key.horizontal",
                 title: "See spend per API key",
-                message: "Spend per Anthropic API key comes from the Console's\nAdmin API, so it needs an Admin API key.",
+                message: "Spend per \(spend.backend.vendorName) API key comes from the\norganization's Admin API, so it needs an Admin key.",
                 verticalPadding: 0
             )
             guideGroup(isInitiallyExpanded: true)
@@ -86,7 +119,7 @@ struct APISpendTabView: View {
 
     private func guideGroup(isInitiallyExpanded: Bool) -> some View {
         InsetGroup {
-            AdminKeyGuide(isInitiallyExpanded: isInitiallyExpanded)
+            AdminKeyGuide(steps: spend.backend.guideSteps, isInitiallyExpanded: isInitiallyExpanded)
                 .padding(.vertical, 10)
         }
     }
@@ -175,15 +208,21 @@ struct APISpendTabView: View {
                 spend.refresh()
             }
             .disabled(spend.isLoading)
-            .help("Fetch cost data from the Anthropic Admin API")
+            .help("Fetch cost data from the \(spend.backend.vendorName) Admin API")
         }
         .padding(.top, 2)
     }
 
     private func freshnessText(_ summary: APISpend.Summary) -> String {
-        summary.dataRefreshedAt
-            .map { "Anthropic data as of \(APISpendFormat.relative($0)). It can lag up to 24 hours." }
-            ?? "No data available yet for this range."
+        let vendor = spend.backend.vendorName
+        let note = spend.backend.latencyNote
+        if let refreshed = summary.dataRefreshedAt {
+            return "\(vendor) data as of \(APISpendFormat.relative(refreshed)). \(note)"
+        }
+        // Vendors that don't report a refresh time: say when we fetched instead.
+        return summary.keys.isEmpty
+            ? "No data available yet for this range."
+            : "Fetched from \(vendor) \(APISpendFormat.relative(summary.fetchedAt)). \(note)"
     }
 }
 
@@ -244,7 +283,7 @@ struct AdminKeySettingsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "API key spend")
+            SectionHeader(title: "API key spend · \(spend.backend.vendorName)")
             InsetGroup {
                 if spend.hasAdminKey {
                     SettingRow(title: "Admin key", subtitle: "Stored in your Keychain. Spend shows in the API tab.") {
@@ -262,7 +301,7 @@ struct AdminKeySettingsCard: View {
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 6) {
-                            SecureField("sk-ant-admin…", text: $draft)
+                            SecureField(spend.backend.keyPlaceholder, text: $draft)
                                 .textFieldStyle(.roundedBorder)
                                 .shFont(11, design: .monospaced)
                                 .onSubmit(save)
@@ -278,7 +317,7 @@ struct AdminKeySettingsCard: View {
                     }
                     .padding(.vertical, 10)
                     GroupDivider()
-                    AdminKeyGuide(isInitiallyExpanded: false)
+                    AdminKeyGuide(steps: spend.backend.guideSteps, isInitiallyExpanded: false)
                         .padding(.vertical, 10)
                 }
             }
@@ -302,45 +341,13 @@ struct AdminKeySettingsCard: View {
 /// people up: individual Console accounts can't use the Admin API at all, and
 /// the OAuth token from `ant auth login --admin` or Claude Code isn't an Admin key.
 struct AdminKeyGuide: View {
+    let steps: [SpendGuideStep]
     @State private var isExpanded: Bool
 
-    init(isInitiallyExpanded: Bool) {
+    init(steps: [SpendGuideStep], isInitiallyExpanded: Bool) {
+        self.steps = steps
         _isExpanded = State(initialValue: isInitiallyExpanded)
     }
-
-    struct Step: Identifiable {
-        let id: Int
-        let title: String
-        let detail: String
-        let link: (label: String, url: String)?
-    }
-
-    static let steps: [Step] = [
-        Step(
-            id: 1,
-            title: "Use a team organization",
-            detail: "Individual Console accounts (named like \"Your Individual Org\") can't use the Admin API. In Console → Settings → Organization, click \"Convert to team\".",
-            link: ("Open Organization settings", "https://platform.claude.com/settings/organization")
-        ),
-        Step(
-            id: 2,
-            title: "Be an admin",
-            detail: "Only members with the admin role can create Admin keys. If your company's org is managed by someone else, ask them to make you an admin or to create the key.",
-            link: nil
-        ),
-        Step(
-            id: 3,
-            title: "Create an Admin key",
-            detail: "Console → Settings → Admin keys → Create. It starts with sk-ant-admin. Regular API keys (sk-ant-api…) and OAuth tokens (sk-ant-oat…) won't work. Setting an expiry is a good idea.",
-            link: ("Open Admin keys", "https://platform.claude.com/settings/admin-keys")
-        ),
-        Step(
-            id: 4,
-            title: "Paste it into Settings",
-            detail: "Settings → API key spend. Anthropic's cost data lags 4–24 hours, so the last few hours of spend may not be in it yet.",
-            link: nil
-        ),
-    ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -360,14 +367,14 @@ struct AdminKeyGuide: View {
             .buttonStyle(.plain)
 
             if isExpanded {
-                ForEach(Self.steps) { step in
+                ForEach(steps) { step in
                     stepRow(step)
                 }
             }
         }
     }
 
-    private func stepRow(_ step: Step) -> some View {
+    private func stepRow(_ step: SpendGuideStep) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text("\(step.id)")
                 .shFont(10, weight: .bold, design: .monospaced)

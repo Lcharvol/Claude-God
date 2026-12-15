@@ -22,6 +22,7 @@ struct SettingsView: View {
             menuBarSection
             notificationsSection
             AdminKeySettingsCard(spend: manager.apiSpendManager)
+            AdminKeySettingsCard(spend: manager.openAISpendManager)
             integrationsSection
             aboutSection
         }

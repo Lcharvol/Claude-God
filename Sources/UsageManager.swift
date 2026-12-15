@@ -408,7 +408,23 @@ class UsageManager: ObservableObject {
     // MARK: - Memory (claude-mem)
 
     let memoryManager = MemoryManager()
-    let apiSpendManager = APISpendManager()
+    let apiSpendManager = APISpendManager(backend: .anthropic)
+    let openAISpendManager = APISpendManager(backend: .openAI)
+
+    /// Vendor shown in the API tab. Separate from `selectedProvider`: API spend
+    /// needs an Admin key, not a signed-in CLI.
+    @Published var selectedSpendProvider: ProviderID = .anthropic {
+        didSet { spendManager(for: selectedSpendProvider)?.refreshIfStale() }
+    }
+
+    /// The spend manager of a vendor; nil for Gemini, which has no spend API.
+    func spendManager(for provider: ProviderID) -> APISpendManager? {
+        switch provider {
+        case .anthropic: return apiSpendManager
+        case .openai: return openAISpendManager
+        case .gemini: return nil
+        }
+    }
     let pluginManager = PluginManager()
     let superpowersManager = SuperpowersManager()
     let frontendDesignManager = FrontendDesignManager()
@@ -984,6 +1000,10 @@ class UsageManager: ObservableObject {
         }.store(in: &cancellables)
 
         apiSpendManager.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }.store(in: &cancellables)
+
+        openAISpendManager.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }.store(in: &cancellables)
 

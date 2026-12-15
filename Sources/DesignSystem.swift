@@ -721,3 +721,68 @@ struct BackButton: View {
         .keyboardShortcut(.cancelAction)
     }
 }
+
+// MARK: Setting rows
+
+/// Settings row: title and optional subtitle on the left, a control on the right.
+struct SettingRow<Trailing: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .shFont(12)
+                if let subtitle {
+                    Text(subtitle)
+                        .shFont(10)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.vertical, 9)
+    }
+}
+
+/// Settings row ending in a switch.
+struct ToggleRow: View {
+    let title: String
+    var subtitle: String? = nil
+    @Binding var isOn: Bool
+
+    var body: some View {
+        SettingRow(title: title, subtitle: subtitle) {
+            Toggle(title, isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+        }
+    }
+}
+
+/// Settings row whose control is too wide to sit beside the title (segmented pickers).
+struct StackedSettingRow<Control: View>: View {
+    let title: String
+    var footnote: String? = nil
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .shFont(12)
+            control
+            if let footnote {
+                Text(footnote)
+                    .shFont(10, design: .monospaced)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 9)
+    }
+}

@@ -243,40 +243,43 @@ struct AdminKeySettingsCard: View {
     @State private var validationError: String?
 
     var body: some View {
-        SHCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    SHLabel("API key spend")
-                    Spacer()
-                    if spend.hasAdminKey { SHBadge(text: "Admin key set", color: .green) }
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "API key spend")
+            InsetGroup {
                 if spend.hasAdminKey {
-                    HStack(spacing: 8) {
-                        Text("Stored in Keychain. Spend shows in the API tab.")
-                            .shFont(11).foregroundColor(.secondary)
-                        Spacer()
-                        SHButton(label: "Remove", icon: "trash", style: .ghost) { spend.removeAdminKey() }
+                    SettingRow(title: "Admin key", subtitle: "Stored in your Keychain. Spend shows in the API tab.") {
+                        HStack(spacing: 6) {
+                            SHBadge(text: "Set", color: .green)
+                            SHButton(label: "Remove", icon: "trash", style: .ghost) { spend.removeAdminKey() }
+                        }
                     }
                 } else {
-                    Text("Paste an Admin API key to see spend per API key in the API tab. The app only reads cost data; the key is stored in your Keychain.")
-                        .shFont(11)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 6) {
-                        SecureField("sk-ant-admin…", text: $draft)
-                            .textFieldStyle(.roundedBorder)
-                            .shFont(11, design: .monospaced)
-                            .onSubmit(save)
-                        SHButton(label: "Save", style: .primary, action: save)
-                            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    if let validationError {
-                        Text(validationError)
-                            .shFont(11)
-                            .foregroundColor(.orange)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Admin key")
+                            .shFont(12)
+                        Text("Paste an Admin API key to see spend per API key in the API tab. The app only reads cost data, and the key stays in your Keychain.")
+                            .shFont(10)
+                            .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 6) {
+                            SecureField("sk-ant-admin…", text: $draft)
+                                .textFieldStyle(.roundedBorder)
+                                .shFont(11, design: .monospaced)
+                                .onSubmit(save)
+                            SHButton(label: "Save", style: .primary, action: save)
+                                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                        if let validationError {
+                            Text(validationError)
+                                .shFont(11)
+                                .foregroundColor(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    .padding(.vertical, 10)
+                    GroupDivider()
                     AdminKeyGuide(isInitiallyExpanded: false)
+                        .padding(.vertical, 10)
                 }
             }
         }

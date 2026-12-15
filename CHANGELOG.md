@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.29.0] - 2026-12-15
+
+### Changed
+- **Redesigned popover** — six text tabs no longer fit 400pt ("Extensions" was cut off), and every metric used the same bordered card in a different color, so the number that actually blocks you didn't stand out. The tab bar and footer are replaced by a left **icon rail** (tabs, refresh, settings, quit; ⌘1–⌘6 and ⌘R unchanged), and each tab now leads with one big number ([#62](https://github.com/Lcharvol/Claude-God/pull/62)):
+  - **Usage**: a ring for the 5-hour session with one hint under it (time to limit at the current pace, or a model suggestion), then the other limits as grouped rows sorted by utilization
+  - **Analytics**: 30-day spend with a week-over-week pill and the sparkline; tiles for today, 7 days and the month forecast; a cost-share bar for models
+  - **Timeline**: the day's spend plus a new 24-hour strip placing each session by its start and end time
+  - **ROI**: cost per assisted commit with a trend pill
+  - **API**: 30-day API spend, keys in one grouped list, and a new daily-average tile
+  - **Extensions**: a Discover / Installed switch (remembered between openings), search with a clear button, filter chips, and plugins with in-app views in their own section
+  - **Settings**: eleven cards regrouped into seven sections (Account, General, Menu bar, Notifications, API key spend, Integrations, About); the menu bar display mode is now a menu
+- **Colors**: the popover uses the accent color while usage is healthy and orange/red only when it needs attention. The menu bar ring keeps green/orange/red. Haiku is shown in teal, and the Timeline's project palette no longer uses green, orange, red or yellow, so some projects change color
+- The popover is 449pt wide (a 49pt rail beside the same 400pt content)
+- In-tab refresh buttons are renamed **Rescan** (Analytics, ROI) and **Reload** (API) so they aren't confused with the rail's quota refresh
+- The week-over-week message delta is no longer shown
+
+### Fixed
+- **Uninstalling a plugin happened on a single click** — it now asks for confirmation ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+- The keyboard shortcut list in Settings was missing ⌘6; it is now generated from the rail ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+
 ## [2.28.1] - 2026-12-15
 
 ### Fixed

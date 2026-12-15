@@ -165,6 +165,11 @@ git tag v2.8.0 && git push origin v2.8.0
 
 ## Changelog
 
+### v2.29.0
+- **Changed**: Redesigned popover — a left icon rail replaces the text tabs, and each tab leads with one big number (session ring, 30-day spend, day spend, cost per commit, API spend) above grouped rows. Settings are regrouped into seven sections ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+- **Changed**: The popover uses the accent color while usage is healthy and orange/red only when it needs attention; the menu bar ring keeps green/orange/red ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+- **Fixed**: Uninstalling a plugin now asks for confirmation ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+
 ### v2.28.1
 - **Fixed**: The "Update available" banner now shows up without relaunching — the app re-checks for releases every 6 hours and when the popover opens ([#61](https://github.com/Lcharvol/Claude-God/pull/61))
 

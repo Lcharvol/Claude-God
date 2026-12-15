@@ -68,7 +68,7 @@ struct MenuBarView: View {
             switch manager.selectedTab {
             case .analytics: providerScoped { AnalyticsView(manager: manager) }
             case .timeline: providerScoped { DayTimelineView(manager: manager) }
-            case .roi: ROIView(manager: manager)
+            case .roi: providerScoped { ROIView(manager: manager) }
             case .api:
                 APISpendTabView(spend: manager.apiSpendManager) {
                     manager.showSettings = true
@@ -226,7 +226,7 @@ struct MenuBarView: View {
     }
 
     static func isMultiProvider(_ tab: UsageManager.Tab) -> Bool {
-        [.usage, .analytics, .timeline].contains(tab)
+        [.usage, .analytics, .timeline, .roi].contains(tab)
     }
 
     private var sidebar: some View {
@@ -245,7 +245,7 @@ struct MenuBarView: View {
                 .padding(.bottom, 8)
 
             if manager.hasAnyProvider {
-                // Usage, Analytics and Timeline cover every provider; the rest read Claude Code data.
+                // Usage, Analytics, Timeline and ROI cover every provider; API and Extensions are Claude's.
                 ForEach(NavItem.all.filter { Self.isMultiProvider($0.tab) || manager.isAuthenticated }) { item in
                     SidebarButton(
                         icon: item.icon,
@@ -295,7 +295,7 @@ struct MenuBarView: View {
         case .timeline:
             if manager.displayedTimelineSessions.isEmpty { manager.refreshTimeline() }
         case .roi:
-            if manager.roiStats.totalAssistedCommits == 0 && !manager.isLoadingROI { manager.refreshROI() }
+            if !manager.hasLoadedDisplayedROI && !manager.isLoadingROI { manager.refreshROI() }
         case .api:
             manager.apiSpendManager.refreshIfStale()
         case .extensions:

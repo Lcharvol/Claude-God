@@ -122,6 +122,9 @@ struct UsageEvent {
     let timestamp: Date
     let model: String
     let project: String?
+    /// Absolute working directory, when the log records one — ROI resolves it
+    /// to a git repository.
+    let projectPath: String?
     /// Conversation this call belongs to (the log file's name), for session grouping.
     let sessionID: String
     /// First user prompt of the conversation, when the log records one.

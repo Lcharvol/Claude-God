@@ -28,12 +28,12 @@ struct ROIView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 40)
-        } else if manager.roiStats.totalAssistedCommits == 0 {
+        } else if manager.displayedROIStats.totalAssistedCommits == 0 {
             VStack(spacing: 12) {
                 MessageState(
                     icon: "point.topleft.down.curvedto.point.bottomright.up",
                     title: "No assisted commits yet",
-                    message: "Commit within 2 hours of a Claude Code session\nand it shows up here."
+                    message: "Commit within 2 hours of a \(manager.selectedProvider.cliName) session\nand it shows up here."
                 )
                 SHButton(label: "Rescan", icon: "arrow.clockwise", style: .outline) {
                     manager.refreshROI()
@@ -41,7 +41,7 @@ struct ROIView: View {
             }
             .frame(maxWidth: .infinity)
         } else {
-            content(manager.roiStats)
+            content(manager.displayedROIStats)
         }
     }
 
@@ -232,7 +232,7 @@ struct ROIView: View {
 
     private var footer: some View {
         HStack(alignment: .top, spacing: 8) {
-            Text("Commits made within 2 hours of a Claude Code session count as assisted.")
+            Text("Commits made within 2 hours of a \(manager.selectedProvider.cliName) session count as assisted.")
                 .shFont(10)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

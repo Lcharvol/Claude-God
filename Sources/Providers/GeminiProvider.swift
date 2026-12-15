@@ -231,6 +231,7 @@ enum GeminiLogParser {
 
     /// Events of one chat file's text. Pure: no I/O.
     static func events(inText text: String, isJSONL: Bool, project: String?,
+                       projectPath: String? = nil,
                        sessionID: String = "gemini") -> [UsageEvent] {
         let decoder = JSONDecoder()
         let messages: [Message]
@@ -262,6 +263,7 @@ enum GeminiLogParser {
                 return UsageEvent(timestamp: timestamp,
                                   model: message.model ?? "gemini",
                                   project: project,
+                                  projectPath: projectPath,
                                   sessionID: sessionID,
                                   topic: topic,
                                   inputTokens: tokens.input ?? 0,
@@ -270,11 +272,48 @@ enum GeminiLogParser {
             }
     }
 
+    /// Field names that hold a slug when projects are stored as objects.
+    private static let slugFields = ["id", "slug", "projectId", "shortId", "name", "hash"]
+
+    /// Slug → absolute project path from ~/.gemini/tmp/projects.json. The file's
+    /// layout isn't documented, so both shapes are accepted at any depth: a map
+    /// between paths and slugs (either direction), or objects holding one
+    /// absolute path next to a slug field.
+    static func projectPaths(fromJSON data: Data) -> [String: String] {
+        guard let json = try? JSONSerialization.jsonObject(with: data) else { return [:] }
+        func pairs(in value: Any) -> [(slug: String, path: String)] {
+            if let dict = value as? [String: Any] {
+                let strings = dict.compactMapValues { $0 as? String }
+                let pathValues = strings.filter { $0.value.hasPrefix("/") }
+                let objectPair: [(slug: String, path: String)] = pathValues.count == 1
+                    ? slugFields.compactMap { strings[$0] }.prefix(1).compactMap { slug in
+                        pathValues.first.map { (slug: slug, path: $0.value) }
+                    }
+                    : []
+                let mapPairs: [(slug: String, path: String)] = objectPair.isEmpty
+                    ? strings.compactMap { key, other in
+                        if key.hasPrefix("/") && !other.hasPrefix("/") { return (slug: other, path: key) }
+                        if other.hasPrefix("/") && !key.hasPrefix("/") { return (slug: key, path: other) }
+                        return nil
+                    }
+                    : []
+                return objectPair + mapPairs + dict.values.flatMap(pairs(in:))
+            }
+            if let array = value as? [Any] { return array.flatMap(pairs(in:)) }
+            return []
+        }
+        return Dictionary(pairs(in: json).map { ($0.slug, $0.path) }, uniquingKeysWith: { first, _ in first })
+    }
+
     static func events(inTmpDir tmpDir: URL, since date: Date) -> [UsageEvent] {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         let projects = (try? fm.contentsOfDirectory(at: tmpDir, includingPropertiesForKeys: nil)) ?? []
+        let pathsBySlug = (try? Data(contentsOf: tmpDir.appendingPathComponent("projects.json")))
+            .map(projectPaths(fromJSON:)) ?? [:]
         return projects.flatMap { projectDir -> [UsageEvent] in
+            let slug = projectDir.lastPathComponent
+            let path = pathsBySlug[slug]
             let chats = projectDir.appendingPathComponent("chats")
             let files = (try? fm.contentsOfDirectory(at: chats, includingPropertiesForKeys: keys)) ?? []
             return files.filter { url in
@@ -286,7 +325,8 @@ enum GeminiLogParser {
                 do {
                     let text = try String(contentsOf: url, encoding: .utf8)
                     return events(inText: text, isJSONL: url.pathExtension == "jsonl",
-                                  project: projectDir.lastPathComponent,
+                                  project: path.map { URL(fileURLWithPath: $0).lastPathComponent } ?? slug,
+                                  projectPath: path,
                                   sessionID: url.deletingPathExtension().lastPathComponent)
                         .filter { $0.timestamp >= date }
                 } catch {

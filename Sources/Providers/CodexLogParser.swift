@@ -108,6 +108,7 @@ enum CodexLogParser {
             UsageEvent(timestamp: timestamp,
                        model: model,
                        project: project.map { URL(fileURLWithPath: $0).lastPathComponent },
+                       projectPath: project,
                        sessionID: sessionID,
                        topic: topic,
                        inputTokens: usage.inputTokens,

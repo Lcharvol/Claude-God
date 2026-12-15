@@ -26,11 +26,11 @@ struct DayTimelineView: View {
 
             if manager.isLoadingTimeline {
                 loadingState
-            } else if manager.timelineSessions.isEmpty {
+            } else if manager.displayedTimelineSessions.isEmpty {
                 emptyState
             } else {
                 hero
-                DayStrip(sessions: manager.timelineSessions, day: manager.timelineDate)
+                DayStrip(sessions: manager.displayedTimelineSessions, day: manager.timelineDate)
                 sessionsSection
             }
         }
@@ -120,7 +120,7 @@ struct DayTimelineView: View {
     // MARK: - Hero
 
     private var hero: some View {
-        let sessions = manager.timelineSessions
+        let sessions = manager.displayedTimelineSessions
         let totalCost = sessions.map(\.cost).reduce(0, +)
         let totalMessages = sessions.map(\.messageCount).reduce(0, +)
 
@@ -141,7 +141,7 @@ struct DayTimelineView: View {
     // MARK: - Sessions
 
     private var sessionsSection: some View {
-        let sessions = manager.timelineSessions
+        let sessions = manager.displayedTimelineSessions
         return VStack(alignment: .leading, spacing: 6) {
             SectionHeader(title: "Sessions")
             InsetGroup {

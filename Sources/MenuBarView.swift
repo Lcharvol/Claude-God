@@ -62,15 +62,15 @@ struct MenuBarView: View {
 
     @ViewBuilder
     private var content: some View {
-        if !manager.isAuthenticated || manager.showSettings {
+        if !manager.hasAnyProvider || manager.showSettings {
             SettingsView(manager: manager)
         } else {
             switch manager.selectedTab {
-            case .analytics: AnalyticsView(manager: manager)
-            case .timeline: DayTimelineView(manager: manager)
-            case .roi: ROIView(manager: manager)
+            case .analytics: providerScoped { AnalyticsView(manager: manager) }
+            case .timeline: providerScoped { DayTimelineView(manager: manager) }
+            case .roi: providerScoped { ROIView(manager: manager) }
             case .api:
-                APISpendTabView(spend: manager.apiSpendManager) {
+                APISpendProvidersView(manager: manager) {
                     manager.showSettings = true
                 }
             case .extensions: ExtensionsView(manager: manager)
@@ -79,9 +79,43 @@ struct MenuBarView: View {
         }
     }
 
+    /// A tab that follows the selected provider, with the picker on top once
+    /// several subscriptions are active. The selection is shared across tabs.
+    private func providerScoped<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let providers = manager.usageProviders
+        return VStack(spacing: 12) {
+            if providers.count > 1 {
+                ProviderPicker(providers: providers, selection: $manager.selectedProvider)
+            }
+            content()
+        }
+    }
+
+    /// Usage tab: the selected provider's screen. Claude keeps its own richer view.
     @ViewBuilder
     private var usageContent: some View {
-        if manager.isLoading && manager.lastRefresh == nil {
+        let providers = manager.usageProviders
+        providerScoped {
+            if manager.selectedProvider == .anthropic || !providers.contains(manager.selectedProvider) {
+                claudeUsageContent
+            } else {
+                ProviderUsageView(
+                    provider: manager.selectedProvider,
+                    state: manager.providers.state(for: manager.selectedProvider)
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var claudeUsageContent: some View {
+        if !manager.isAuthenticated {
+            MessageState(
+                icon: ProviderID.anthropic.icon,
+                title: "Claude Code not signed in",
+                message: "Run `claude auth login` in Terminal, or sign in from Settings."
+            )
+        } else if manager.isLoading && manager.lastRefresh == nil {
             loadingView
         // hasUsageData intentionally checks `extraUsage != nil` and not
         // `extraUsageQuota != nil`: the latter also requires isEnabled + a
@@ -120,9 +154,19 @@ struct MenuBarView: View {
     // MARK: - Header
 
     private var sectionTitle: String {
-        if !manager.isAuthenticated { return "Welcome" }
+        if !manager.hasAnyProvider { return "Welcome" }
         if manager.showSettings { return "Settings" }
         return NavItem.forTab(manager.selectedTab).label
+    }
+
+    /// Plan of the provider on screen: the other providers' plans show on the
+    /// tabs that follow the provider picker, everywhere else it's Claude's.
+    private var headerPlan: String? {
+        let isOtherProvider = !manager.showSettings && Self.isMultiProvider(manager.selectedTab)
+            && manager.selectedProvider != .anthropic
+        return isOtherProvider
+            ? manager.providers.state(for: manager.selectedProvider).snapshot?.plan
+            : manager.subscriptionType
     }
 
     private var header: some View {
@@ -131,8 +175,8 @@ struct MenuBarView: View {
                 Text(sectionTitle)
                     .shFont(15, weight: .semibold)
                 HStack(spacing: 5) {
-                    if !manager.subscriptionType.isEmpty {
-                        Text(manager.subscriptionType.capitalized)
+                    if let plan = headerPlan, !plan.isEmpty {
+                        Text(plan.capitalized)
                             .shFont(11, weight: .medium)
                             .foregroundColor(.secondary)
                     }
@@ -181,6 +225,10 @@ struct MenuBarView: View {
         }
     }
 
+    static func isMultiProvider(_ tab: UsageManager.Tab) -> Bool {
+        [.usage, .analytics, .timeline, .roi].contains(tab)
+    }
+
     private var sidebar: some View {
         VStack(spacing: 6) {
             // Logo
@@ -196,8 +244,9 @@ struct MenuBarView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
-            if manager.isAuthenticated {
-                ForEach(NavItem.all) { item in
+            if manager.hasAnyProvider {
+                // Every tab but Extensions covers the other providers; Extensions is Claude Code's.
+                ForEach(NavItem.all.filter { $0.tab != .extensions || manager.isAuthenticated }) { item in
                     SidebarButton(
                         icon: item.icon,
                         label: "\(item.label) (⌘\(String(item.shortcut.character)))",
@@ -211,7 +260,7 @@ struct MenuBarView: View {
 
             Spacer(minLength: 8)
 
-            if manager.isAuthenticated {
+            if manager.hasAnyProvider {
                 SidebarButton(
                     icon: "arrow.clockwise",
                     label: manager.isLoading ? "Refreshing…" : "Refresh (⌘R)"
@@ -244,11 +293,11 @@ struct MenuBarView: View {
         manager.selectedTab = tab
         switch tab {
         case .timeline:
-            if manager.timelineSessions.isEmpty { manager.refreshTimeline() }
+            if manager.displayedTimelineSessions.isEmpty { manager.refreshTimeline() }
         case .roi:
-            if manager.roiStats.totalAssistedCommits == 0 && !manager.isLoadingROI { manager.refreshROI() }
+            if !manager.hasLoadedDisplayedROI && !manager.isLoadingROI { manager.refreshROI() }
         case .api:
-            manager.apiSpendManager.refreshIfStale()
+            manager.spendManager(for: manager.selectedSpendProvider)?.refreshIfStale()
         case .extensions:
             manager.memoryManager.refresh()
             manager.pluginManager.refresh()

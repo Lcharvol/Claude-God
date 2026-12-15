@@ -59,7 +59,11 @@ enum Theme {
         if name.contains("opus") { return accent }
         if name.contains("sonnet") { return .blue }
         if name.contains("haiku") { return .teal }
-        return .gray
+        // ChatGPT and Gemini models: a stable pick from a palette that skips the
+        // Claude colors above and the green/orange/red status colors.
+        let palette: [Color] = [.pink, .cyan, .indigo, .mint, .brown, .yellow]
+        let hash = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fff_ffff }
+        return palette[hash % palette.count]
     }
     static let contentPadding: CGFloat = 14
 }

@@ -408,12 +408,75 @@ class UsageManager: ObservableObject {
     // MARK: - Memory (claude-mem)
 
     let memoryManager = MemoryManager()
-    let apiSpendManager = APISpendManager()
+    let apiSpendManager = APISpendManager(backend: .anthropic)
+    let openAISpendManager = APISpendManager(backend: .openAI)
+
+    /// Vendor shown in the API tab. Separate from `selectedProvider`: API spend
+    /// needs an Admin key, not a signed-in CLI.
+    @Published var selectedSpendProvider: ProviderID = .anthropic {
+        didSet { spendManager(for: selectedSpendProvider)?.refreshIfStale() }
+    }
+
+    /// The spend manager of a vendor; nil for Gemini, which has no spend API.
+    func spendManager(for provider: ProviderID) -> APISpendManager? {
+        switch provider {
+        case .anthropic: return apiSpendManager
+        case .openai: return openAISpendManager
+        case .gemini: return nil
+        }
+    }
     let pluginManager = PluginManager()
     let superpowersManager = SuperpowersManager()
     let frontendDesignManager = FrontendDesignManager()
     let githubPluginManager = GitHubPluginManager()
     let genericPluginManager = GenericPluginManager()
+
+    // MARK: - Other subscription providers (ChatGPT, Gemini)
+
+    let providers = ProvidersManager()
+
+    /// Provider shown in the Usage, Analytics and Timeline tabs.
+    @Published var selectedProvider: ProviderID = .anthropic {
+        didSet {
+            guard selectedProvider != oldValue else { return }
+            switch selectedTab {
+            case .timeline: refreshTimeline()
+            case .roi: if hasLoadedDisplayedROI { isLoadingROI = false } else { refreshROI() }
+            default: break
+            }
+        }
+    }
+
+    /// Whether the data tabs show Claude Code (true) or another provider's CLI logs.
+    var isShowingClaude: Bool { selectedProvider == .anthropic }
+
+    private var selectedProviderAnalytics: ProviderAnalytics {
+        providers.state(for: selectedProvider).analytics
+    }
+
+    // What Analytics renders for the selected provider. Claude's come from the
+    // JSONL scan; the others are precomputed by ProvidersManager on refresh.
+    var displayedTodayStats: UsageStats { isShowingClaude ? todayStats : selectedProviderAnalytics.today }
+    var displayedWeekStats: UsageStats { isShowingClaude ? weekStats : selectedProviderAnalytics.week }
+    var displayedMonthStats: UsageStats { isShowingClaude ? monthStats : selectedProviderAnalytics.month }
+    var displayedSessionHistory: [SessionInfo] {
+        isShowingClaude ? sessionHistory : selectedProviderAnalytics.recentSessions
+    }
+
+    /// The selected provider's sessions on `timelineDate`.
+    @Published private(set) var providerTimelineSessions: [TimelineSession] = []
+    var displayedTimelineSessions: [TimelineSession] {
+        isShowingClaude ? timelineSessions : providerTimelineSessions
+    }
+
+    /// Providers with something to show, in display order: Claude when signed in,
+    /// then each other provider whose CLI is set up.
+    var usageProviders: [ProviderID] {
+        (isAuthenticated ? [ProviderID.anthropic] : []) + providers.activeProviders
+    }
+
+    /// Whether any provider is usable — gates the main UI instead of Claude alone.
+    var hasAnyProvider: Bool { !usageProviders.isEmpty }
 
     // MARK: - État de l'interface
 
@@ -543,7 +606,7 @@ class UsageManager: ObservableObject {
     var allNotifiableQuotas: [UsageQuota] {
         var result = quotas
         if let e = extraUsageQuota { result.append(e) }
-        return result
+        return result + providers.taggedQuotas
     }
 
     /// All selectable ring options: timer (if available) + live API quotas + extra usage.
@@ -551,7 +614,7 @@ class UsageManager: ObservableObject {
         var opts = quotas
         if let t = sessionTimerQuota { opts.insert(t, at: 0) }
         if let e = extraUsageQuota { opts.append(e) }
-        return opts
+        return opts + providers.taggedQuotas
     }
 
     /// Up to 3 quota labels displayed as concentric rings in Rings mode.
@@ -940,6 +1003,10 @@ class UsageManager: ObservableObject {
             self?.objectWillChange.send()
         }.store(in: &cancellables)
 
+        openAISpendManager.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }.store(in: &cancellables)
+
         pluginManager.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }.store(in: &cancellables)
@@ -959,6 +1026,35 @@ class UsageManager: ObservableObject {
         genericPluginManager.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }.store(in: &cancellables)
+
+        providers.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }.store(in: &cancellables)
+
+        // Alerts and the widget follow the other providers' quotas too. Debounced
+        // so the per-provider updates of one refresh round trigger one check.
+        providers.$states
+            .dropFirst()
+            .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.checkNotifications()
+                self.checkCustomAlerts()
+                self.updateWidgetData()
+                if !self.usageProviders.contains(self.selectedProvider),
+                   let first = self.usageProviders.first {
+                    self.selectedProvider = first
+                }
+                // Fresh logs make the other providers' ROI stale; rebuild what's on screen.
+                self.providerROIStats = [:]
+                if !self.isShowingClaude {
+                    switch self.selectedTab {
+                    case .timeline: self.refreshTimeline()
+                    case .roi: self.refreshROI()
+                    default: break
+                    }
+                }
+            }.store(in: &cancellables)
 
         // The account context must be in place before the first credential load,
         // or startup would briefly adopt the default account's token.
@@ -1001,6 +1097,8 @@ class UsageManager: ObservableObject {
         if notificationsEnabled {
             requestNotificationPermission()
         }
+
+        providers.refreshAll()
 
         if isAuthenticated {
             // Delay first API call to avoid racing with Claude Code on startup
@@ -1086,6 +1184,22 @@ class UsageManager: ObservableObject {
         isLoadingTimeline = true
         timelineWorkItem?.cancel()
         let date = timelineDate
+        guard isShowingClaude else {
+            // Other providers: slice the day out of the events already in memory.
+            let provider = selectedProvider
+            let events = providers.state(for: provider).events
+            let workItem = DispatchWorkItem { [weak self] in
+                let sessions = ProviderStatsBuilder.timeline(events, day: date)
+                DispatchQueue.main.async {
+                    guard self?.selectedProvider == provider, self?.timelineDate == date else { return }
+                    self?.providerTimelineSessions = sessions
+                    self?.isLoadingTimeline = false
+                }
+            }
+            timelineWorkItem = workItem
+            DispatchQueue.global(qos: .userInitiated).async(execute: workItem)
+            return
+        }
         let scannedAccount = ActiveAccount.configDir
         let workItem = DispatchWorkItem { [weak self] in
             let sessions = SessionAnalyzer.timelineSessions(for: date)
@@ -1113,129 +1227,68 @@ class UsageManager: ObservableObject {
 
     // MARK: - ROI
 
-    private static let assistedWindowSeconds: TimeInterval = 2 * 60 * 60 // 2 hours
+    private static let roiDays = 30
+
+    /// ROI of the providers other than Claude, computed on demand per provider.
+    @Published private(set) var providerROIStats: [ProviderID: ROIStats] = [:]
+
+    var displayedROIStats: ROIStats {
+        isShowingClaude ? roiStats : (providerROIStats[selectedProvider] ?? .empty)
+    }
+
+    /// Whether the selected provider's ROI was computed at least once.
+    var hasLoadedDisplayedROI: Bool {
+        isShowingClaude ? roiStats.totalAssistedCommits > 0 : providerROIStats[selectedProvider] != nil
+    }
 
     func refreshROI() {
         guard isGitAvailable else { return }
         isLoadingROI = true
         roiWorkItem?.cancel()
+        let provider = selectedProvider
+        let events = providers.state(for: provider).events
         let workItem = DispatchWorkItem { [weak self] in
-            let stats = Self.computeROI()
+            let stats = provider == .anthropic
+                ? Self.computeClaudeROI()
+                : Self.computeProviderROI(events)
             DispatchQueue.main.async {
-                self?.roiStats = stats
-                self?.isLoadingROI = false
+                guard let self else { return }
+                if provider == .anthropic {
+                    self.roiStats = stats
+                } else {
+                    self.providerROIStats[provider] = stats
+                }
+                if self.selectedProvider == provider { self.isLoadingROI = false }
             }
         }
         roiWorkItem = workItem
         DispatchQueue.global(qos: .utility).async(execute: workItem)
     }
 
-    private static func computeROI() -> ROIStats {
-        let days = 30
-        let cal = Calendar.current
-
+    private static func computeClaudeROI() -> ROIStats {
         // Match commits to sessions by real git root, not by a name derived from the
         // encoded directory: that name never matches repos outside a "Projects" folder.
         let gitRoots = GitAnalyzer.gitRootsByDirectory()
-        let allCommits = GitAnalyzer.commits(inRoots: Set(gitRoots.values), sinceDaysAgo: days)
-        guard !allCommits.isEmpty else { return .empty }
+        let commits = GitAnalyzer.commits(inRoots: Set(gitRoots.values), sinceDaysAgo: roiDays)
+        guard !commits.isEmpty else { return .empty }
+        let since = Calendar.current.date(byAdding: .day, value: -roiDays, to: Date()) ?? Date()
+        let sessions = ROICalculator.claudeSessions(SessionAnalyzer.allSessions(since: since), gitRoots: gitRoots)
+        return ROICalculator.stats(sessions: sessions, commits: commits, days: roiDays)
+    }
 
-        // Single-pass: get all sessions for the last 30 days at once
-        let since = cal.date(byAdding: .day, value: -days, to: Date()) ?? Date()
-        let allSessions = SessionAnalyzer.allSessions(since: since)
-
-        // Assisted windows (session.start...session.end+2h) grouped by repository root
-        let windowsByRoot: [String: [ClosedRange<Date>]] = allSessions.reduce(into: [:]) { acc, session in
-            guard let root = gitRoots[session.directoryName] else { return }
-            let windowEnd = max(session.startTime, session.endTime).addingTimeInterval(assistedWindowSeconds)
-            acc[root, default: []].append(session.startTime...windowEnd)
-        }
-
-        // A commit is assisted if it falls within a session window of the same repository
-        let assistedCommits = allCommits.filter { commit in
-            windowsByRoot[commit.projectPath]?.contains { $0.contains(commit.date) } ?? false
-        }
-
-        let totalCost = allSessions.reduce(0.0) { $0 + $1.cost }
-        let totalLines = assistedCommits.reduce(0) { $0 + $1.totalLinesChanged }
-        let costPerCommit = assistedCommits.isEmpty ? 0 : totalCost / Double(assistedCommits.count)
-        let costPerLine = totalLines == 0 ? 0 : totalCost / Double(totalLines)
-
-        // By project
-        let commitsByProject = Dictionary(grouping: assistedCommits, by: { $0.projectPath })
-        let sessionsByRoot = Dictionary(
-            grouping: allSessions.filter { gitRoots[$0.directoryName] != nil },
-            by: { gitRoots[$0.directoryName] ?? "" }
-        )
-
-        let byProject: [ProjectROI] = commitsByProject.map { (path, commits) in
-            let projectName = path.split(separator: "/").last.map(String.init) ?? path
-            let projectSessions = sessionsByRoot[path] ?? []
-            let projCost = projectSessions.reduce(0.0) { $0 + $1.cost }
-            let projLines = commits.reduce(0) { $0 + $1.totalLinesChanged }
-
-            var modelMap: [String: (cost: Double, count: Int)] = [:]
-            for session in projectSessions {
-                for msg in session.messages {
-                    let model = msg.model.contains("opus") ? "Opus" :
-                               msg.model.contains("sonnet") ? "Sonnet" :
-                               msg.model.contains("haiku") ? "Haiku" : msg.model
-                    let existing = modelMap[model] ?? (cost: 0, count: 0)
-                    modelMap[model] = (cost: existing.cost + msg.cost, count: existing.count + 1)
-                }
-            }
-            let totalModelCost = modelMap.values.reduce(0.0) { $0 + $1.cost }
-            let breakdown = modelMap.map { (model, data) in
-                let proportion = totalModelCost > 0 ? data.cost / totalModelCost : 0
-                return (model: model, cost: data.cost, commits: Int(Double(commits.count) * proportion))
-            }
-
-            return ProjectROI(
-                projectName: projectName,
-                totalCost: projCost,
-                assistedCommits: commits.count,
-                totalLinesChanged: projLines,
-                costPerCommit: commits.isEmpty ? 0 : projCost / Double(commits.count),
-                costPerLine: projLines == 0 ? 0 : projCost / Double(projLines),
-                modelBreakdown: breakdown
-            )
-        }.sorted { $0.totalCost > $1.totalCost }
-
-        // Daily trend
-        let dailyTrend: [(date: Date, cost: Double, commits: Int)] = (0..<days).compactMap { offset in
-            guard let date = cal.date(byAdding: .day, value: -offset, to: Date()) else { return nil }
-            let dayStart = cal.startOfDay(for: date)
-            guard let dayEnd = cal.date(byAdding: .day, value: 1, to: dayStart) else { return nil }
-            let dayCost = allSessions.filter { $0.startTime >= dayStart && $0.startTime < dayEnd }
-                .reduce(0.0) { $0 + $1.cost }
-            let dayCommits = assistedCommits.filter { $0.date >= dayStart && $0.date < dayEnd }.count
-            return (date: dayStart, cost: dayCost, commits: dayCommits)
-        }.reversed()
-
-        // By model aggregate
-        var globalModelMap: [String: (cost: Double, commits: Double)] = [:]
-        for proj in byProject {
-            for bd in proj.modelBreakdown {
-                let existing = globalModelMap[bd.model] ?? (cost: 0, commits: 0)
-                globalModelMap[bd.model] = (cost: existing.cost + bd.cost, commits: existing.commits + Double(bd.commits))
-            }
-        }
-        let byModel = globalModelMap.map { (model, data) in
-            let avgCPC = data.commits > 0 ? data.cost / data.commits : 0
-            return (model: model, cost: data.cost, avgCostPerCommit: avgCPC)
-        }.sorted { $0.cost > $1.cost }
-
-        return ROIStats(
-            period: days,
-            totalCost: totalCost,
-            totalAssistedCommits: assistedCommits.count,
-            totalLinesChanged: totalLines,
-            costPerCommit: costPerCommit,
-            costPerLine: costPerLine,
-            byProject: byProject,
-            dailyTrend: Array(dailyTrend),
-            byModel: byModel
-        )
+    /// ROI from another provider's logged working directories. Each distinct
+    /// directory is resolved to its repository once (it shells out to git).
+    private static func computeProviderROI(_ events: [PricedUsageEvent]) -> ROIStats {
+        let fm = FileManager.default
+        let paths = Set(events.compactMap(\.event.projectPath))
+        let rootByPath: [String: String] = Dictionary(uniqueKeysWithValues: paths.compactMap { path in
+            GitAnalyzer.existingPath(for: path, fm: fm)
+                .flatMap(GitAnalyzer.repositoryRoot(for:))
+                .map { (path, $0) }
+        })
+        let commits = GitAnalyzer.commits(inRoots: Set(rootByPath.values), sinceDaysAgo: roiDays)
+        let sessions = ROICalculator.providerSessions(events, rootFor: { rootByPath[$0] })
+        return ROICalculator.stats(sessions: sessions, commits: commits, days: roiDays)
     }
 
     // MARK: - Update checks
@@ -1441,6 +1494,7 @@ class UsageManager: ObservableObject {
     /// backoff keeps growing if the server is still limiting; only a 200 resets it.
     func refresh() {
         rateLimitedUntil = nil
+        providers.refreshAll(force: true)
         refreshInternal()
     }
 
@@ -1449,6 +1503,7 @@ class UsageManager: ObservableObject {
     /// so every popover open would otherwise fire another request.
     func refreshIfStale() {
         let staleThreshold: TimeInterval = 120
+        providers.refreshIfStale()
         if let last = lastRefresh, Date().timeIntervalSince(last) < staleThreshold { return }
         Log.info("Data stale (>2min) — auto-refreshing on popover open")
         autoRefresh()
@@ -1456,6 +1511,7 @@ class UsageManager: ObservableObject {
 
     /// Auto-refresh — respects rate limit cooldown
     func autoRefresh() {
+        providers.refreshIfStale()
         if let until = rateLimitedUntil, Date() < until {
             Log.info("Auto-refresh skipped, rate limited for \(Int(until.timeIntervalSinceNow))s more")
             return
@@ -1474,7 +1530,10 @@ class UsageManager: ObservableObject {
         }
         guard !isLoading else { return }
         guard isAuthenticated, auth.accessToken != nil else {
-            errorMessage = "Not authenticated — run `claude auth login` in Terminal"
+            // Users of ChatGPT or Gemini only must not see a Claude sign-in error.
+            if providers.activeProviders.isEmpty {
+                errorMessage = "Not authenticated — run `claude auth login` in Terminal"
+            }
             return
         }
 
@@ -2140,28 +2199,76 @@ class UsageManager: ObservableObject {
 
     // MARK: - Widget data sharing
 
-    private var lastWidgetQuotaHash: Int = 0
+    private var lastWidgetPayload: WidgetPayload?
+
+    /// Max gauges per provider: the widget fits four rings for a single
+    /// provider and two bars per row when several are stacked.
+    private static let widgetGaugesPerProvider = 4
 
     private func updateWidgetData() {
-        // Skip widget update if quotas haven't changed
-        let currentHash = quotas.map { "\($0.label):\(Int($0.utilization))" }.joined().hashValue
-        guard currentHash != lastWidgetQuotaHash else { return }
-        lastWidgetQuotaHash = currentHash
-
-        let defaults = UserDefaults(suiteName: "group.com.lcharvol.claude-god") ?? .standard
-        let quotaData = quotas.enumerated().map { index, q in
-            ["utilization": q.utilization, "labelIndex": Double(index)]
+        let payload = Self.widgetPayload(
+            claudeQuotas: isAuthenticated ? quotas : [],
+            others: providers.activeProviders.map { ($0, providers.state(for: $0).snapshot?.quotas ?? []) },
+            todayCost: todayStats.totalCost,
+            todayMessages: todayStats.totalMessages,
+            now: Date()
+        )
+        let defaults = UserDefaults(suiteName: WidgetPayload.appGroup) ?? .standard
+        guard let data = payload.encoded() else {
+            Log.error("Failed to encode widget payload")
+            return
         }
-        if let data = try? JSONEncoder().encode(quotaData) {
-            defaults.set(data, forKey: UDKey.widgetQuotas)
-        }
-        defaults.set(todayStats.totalCost, forKey: UDKey.widgetTodayCost)
-        defaults.set(todayStats.totalMessages, forKey: UDKey.widgetTodayMessages)
-        defaults.set(Date().timeIntervalSince1970, forKey: UDKey.widgetLastUpdate)
+        // Always write, so the widget's staleness hint sees the fresh timestamp
+        // on its next timeline; only force a reload when something visible changed.
+        defaults.set(data, forKey: WidgetPayload.defaultsKey)
+        let hasVisibleChange = payload.sections != lastWidgetPayload?.sections
+            || payload.todayCost != lastWidgetPayload?.todayCost
+        lastWidgetPayload = payload
+        guard hasVisibleChange else { return }
 
         if #available(macOS 14.0, *) {
             WidgetCenter.shared.reloadAllTimelines()
         }
+    }
+
+    /// The widget's sections: Claude first (session, then weekly, then the
+    /// fullest model limits), then each other provider, fullest window first.
+    static func widgetPayload(claudeQuotas: [UsageQuota],
+                              others: [(ProviderID, [UsageQuota])],
+                              todayCost: Double,
+                              todayMessages: Int,
+                              now: Date) -> WidgetPayload {
+        let claudeOrder: (UsageQuota) -> Int = { quota in
+            quota.label.hasPrefix("Session") ? 0 : quota.label.hasPrefix("Weekly (all") ? 1 : 2
+        }
+        let claude = claudeQuotas.sorted {
+            (claudeOrder($0), -$0.utilization) < (claudeOrder($1), -$1.utilization)
+        }
+        let rows = [(ProviderID.anthropic, claude)]
+            + others.map { ($0.0, $0.1.sorted { $0.utilization > $1.utilization }) }
+        let sections = rows.map { provider, quotas in
+            WidgetPayload.Section(
+                provider: provider.rawValue,
+                name: provider.displayName,
+                gauges: quotas.prefix(widgetGaugesPerProvider).map {
+                    WidgetPayload.Gauge(label: widgetLabel($0.label), utilization: $0.utilization)
+                }
+            )
+        }
+        return WidgetPayload(sections: sections, todayCost: todayCost,
+                             todayMessages: todayMessages, updatedAt: now)
+    }
+
+    /// "Session (5h)" → "Session", "Weekly (all)" → "Weekly", "Opus (7d)" → "Opus",
+    /// "Weekly (Fable)" → "Fable": the widget's labels sit under 36pt rings.
+    static func widgetLabel(_ label: String) -> String {
+        guard let open = label.firstIndex(of: "("), let close = label.lastIndex(of: ")"), open < close else {
+            return label
+        }
+        let head = label[..<open].trimmingCharacters(in: .whitespaces)
+        let detail = label[label.index(after: open)..<close].trimmingCharacters(in: .whitespaces)
+        if head == "Weekly" && detail != "all" && !detail.isEmpty { return detail }
+        return head.isEmpty ? label : head
     }
 
     // MARK: - Launch at Login

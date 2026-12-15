@@ -15,7 +15,7 @@ struct AnalyticsView: View {
     private static let copiedFeedbackDelay: TimeInterval = 1.5
 
     var body: some View {
-        if manager.monthStats.totalMessages == 0 {
+        if manager.displayedMonthStats.totalMessages == 0 {
             emptyState
         } else {
             VStack(alignment: .leading, spacing: 14) {
@@ -28,7 +28,11 @@ struct AnalyticsView: View {
                 activitySection
                 recentSessionsSection
                 dailySection
-                actions
+                if manager.isShowingClaude {
+                    actions
+                } else {
+                    providerActions
+                }
             }
         }
     }
@@ -44,7 +48,7 @@ struct AnalyticsView: View {
 
     /// Days shown by the trend and daily list, newest last for charts.
     private var rangeDays: [DailyUsage] {
-        Array(manager.monthStats.daily.prefix(dailyRange))
+        Array(manager.displayedMonthStats.daily.prefix(dailyRange))
     }
 
     // MARK: - Empty state
@@ -56,7 +60,7 @@ struct AnalyticsView: View {
                 .foregroundColor(.secondary)
             Text("No sessions yet")
                 .shFont(13, weight: .semibold)
-            Text("Analytics show up once you use Claude Code.\nData is read from ~/.claude/projects/.")
+            Text(emptyMessage)
                 .shFont(11)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -65,10 +69,18 @@ struct AnalyticsView: View {
         .padding(.vertical, 40)
     }
 
+    private var emptyMessage: String {
+        switch manager.selectedProvider {
+        case .anthropic: return "Analytics show up once you use Claude Code.\nData is read from ~/.claude/projects/."
+        case .openai: return "Analytics show up once you use Codex CLI.\nData is read from ~/.codex/sessions/."
+        case .gemini: return "Analytics show up once you use Gemini CLI.\nData is read from ~/.gemini/tmp/."
+        }
+    }
+
     // MARK: - Hero
 
     private var hero: some View {
-        let stats = manager.monthStats
+        let stats = manager.displayedMonthStats
         let comparison = stats.weekComparison
 
         return VStack(alignment: .leading, spacing: 10) {
@@ -139,15 +151,15 @@ struct AnalyticsView: View {
         MetricTileRow {
             MetricTile(
                 label: "Today",
-                value: Format.costCompact(manager.todayStats.totalCost),
-                footnote: "\(manager.todayStats.totalMessages) msgs"
+                value: Format.costCompact(manager.displayedTodayStats.totalCost),
+                footnote: "\(manager.displayedTodayStats.totalMessages) msgs"
             )
             MetricTile(
                 label: "7 days",
-                value: Format.costCompact(manager.weekStats.totalCost),
-                footnote: "\(manager.weekStats.totalMessages) msgs"
+                value: Format.costCompact(manager.displayedWeekStats.totalCost),
+                footnote: "\(manager.displayedWeekStats.totalMessages) msgs"
             )
-            if let forecast = manager.monthlyForecast {
+            if manager.isShowingClaude, let forecast = manager.monthlyForecast {
                 MetricTile(
                     label: "Month forecast",
                     value: Format.costCompact(forecast.projected),
@@ -161,12 +173,12 @@ struct AnalyticsView: View {
 
     @ViewBuilder
     private var budgetSection: some View {
-        if let utilization = manager.budgetUtilization {
+        if manager.isShowingClaude, let utilization = manager.budgetUtilization {
             let level = UsageLevel(utilization: utilization)
             VStack(alignment: .leading, spacing: 6) {
                 SectionHeader(
                     title: "Daily budget",
-                    trailing: "\(Format.cost(manager.todayStats.totalCost)) / $\(String(format: "%.0f", manager.dailyBudget))"
+                    trailing: "\(Format.cost(manager.displayedTodayStats.totalCost)) / $\(String(format: "%.0f", manager.dailyBudget))"
                 )
                 InsetGroup {
                     UsageBar(fraction: utilization / 100, tint: level.tint, height: 6)
@@ -180,7 +192,7 @@ struct AnalyticsView: View {
 
     @ViewBuilder
     private var modelsSection: some View {
-        let models = manager.monthStats.aggregatedModels
+        let models = manager.displayedMonthStats.aggregatedModels
         if !models.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 SectionHeader(title: "Models")
@@ -217,7 +229,7 @@ struct AnalyticsView: View {
 
     @ViewBuilder
     private var projectsSection: some View {
-        let projects = Array(manager.monthStats.byProject.prefix(Self.projectLimit))
+        let projects = Array(manager.displayedMonthStats.byProject.prefix(Self.projectLimit))
         if !projects.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 SectionHeader(title: "Projects")
@@ -232,7 +244,10 @@ struct AnalyticsView: View {
     }
 
     private func projectRow(_ project: ProjectUsage) -> some View {
-        let budget = manager.projectBudgets[project.directoryName].flatMap { $0 > 0 ? $0 : nil }
+        // Budgets are keyed by Claude project directory; other providers have none.
+        let budget = manager.isShowingClaude
+            ? manager.projectBudgets[project.directoryName].flatMap { $0 > 0 ? $0 : nil }
+            : nil
         return VStack(spacing: 6) {
             HStack(spacing: 8) {
                 Image(systemName: "folder")
@@ -265,9 +280,14 @@ struct AnalyticsView: View {
     // MARK: - Efficiency
 
     private var efficiencySection: some View {
-        let stats = manager.monthStats
+        let stats = manager.displayedMonthStats
         let efficiency = stats.efficiency(sessionCount: stats.sessionCount)
-        let totalMinutes = manager.sessionHistory.map(\.duration).reduce(0, +) / 60
+        // Claude compares cache reads with cache writes; the others only report
+        // how much input came from cache.
+        let cacheHitRate = manager.isShowingClaude
+            ? efficiency.cacheHitRate
+            : ProviderStatsBuilder.cacheHitRate(stats.totalTokens)
+        let totalMinutes = manager.displayedSessionHistory.map(\.duration).reduce(0, +) / 60
         let costPerMinute = totalMinutes > 1 ? stats.totalCost / totalMinutes : 0
         let trend = efficiency.costPerMessageTrend
 
@@ -279,7 +299,7 @@ struct AnalyticsView: View {
             MetricTileRow {
                 MetricTile(label: "Per message", value: Format.cost(efficiency.costPerMessage))
                 MetricTile(label: "Per minute", value: Format.cost(costPerMinute))
-                MetricTile(label: "Cache hits", value: String(format: "%.0f%%", efficiency.cacheHitRate))
+                MetricTile(label: "Cache hits", value: String(format: "%.0f%%", cacheHitRate))
             }
         }
     }
@@ -288,7 +308,7 @@ struct AnalyticsView: View {
 
     @ViewBuilder
     private var activitySection: some View {
-        let days = manager.monthStats.heatmap(days: Self.heatmapDays)
+        let days = manager.displayedMonthStats.heatmap(days: Self.heatmapDays)
         if !days.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 SectionHeader(title: "Activity", trailing: "8 weeks")
@@ -305,7 +325,7 @@ struct AnalyticsView: View {
 
     @ViewBuilder
     private var recentSessionsSection: some View {
-        let sessions = Array(manager.sessionHistory.prefix(Self.sessionLimit))
+        let sessions = Array(manager.displayedSessionHistory.prefix(Self.sessionLimit))
         if !sessions.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 SectionHeader(title: "Recent sessions")
@@ -442,6 +462,18 @@ struct AnalyticsView: View {
             ) {
                 manager.exportJSON()
             }
+        }
+        .padding(.top, 2)
+    }
+
+    /// Other providers' logs are re-read on refresh; copy/export stay Claude-only.
+    private var providerActions: some View {
+        HStack(spacing: 4) {
+            SHButton(label: "Rescan", icon: "arrow.clockwise", style: .ghost) {
+                manager.providers.refreshAll(force: true)
+            }
+            .help("Re-read \(manager.selectedProvider.cliName) logs")
+            Spacer()
         }
         .padding(.top, 2)
     }

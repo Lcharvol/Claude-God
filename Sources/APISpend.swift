@@ -1,9 +1,12 @@
 // APISpend.swift
-// Spend per Anthropic API key, read from the Usage and Cost Analytics API
-// (`/v1/organizations/analytics/cost`) with an Admin API key (`sk-ant-admin...`).
+// Spend per API key, read with an organization Admin key. The model, the
+// Keychain store and the manager are shared by every vendor; each vendor is a
+// SpendBackend (Anthropic here, OpenAI in OpenAISpend.swift).
 //
-// The OAuth token the rest of the app uses only sees the claude.ai plan; API
-// key spend lives in the Console organization and needs an admin credential.
+// Anthropic: the Usage and Cost Analytics API (`/v1/organizations/analytics/cost`)
+// with an Admin API key (`sk-ant-admin...`). The OAuth token the rest of the app
+// uses only sees the claude.ai plan; API key spend lives in the Console
+// organization and needs an admin credential.
 
 import Foundation
 import Security
@@ -67,7 +70,8 @@ enum APISpend {
 
     enum FetchError: Error, LocalizedError, Equatable {
         case missingKey
-        case invalidKeyFormat
+        /// The pasted text isn't this vendor's Admin key; carries the explanation.
+        case invalidKeyFormat(String)
         /// 401: the key is wrong, revoked or expired.
         case unauthorized(String)
         /// 403: the credential is valid but has no admin rights.
@@ -85,7 +89,7 @@ enum APISpend {
         var errorDescription: String? {
             switch self {
             case .missingKey: return "No Admin API key configured."
-            case .invalidKeyFormat: return "That isn't an Admin API key — those start with \(APISpend.adminKeyPrefix). Regular API keys (sk-ant-api…) and OAuth tokens (sk-ant-oat…) won't work here."
+            case .invalidKeyFormat(let explanation): return explanation
             case .unauthorized(let msg): return "Admin key rejected (\(msg)). It may have been revoked or expired — create a new one."
             case .forbidden(let msg): return "This key has no admin rights (\(msg)). Only Admin keys created by an organization admin can read spend."
             case .adminAPIUnavailable(let msg): return "Your organization can't use the Admin API yet (HTTP 404: \(msg)). Individual Console accounts have to be converted to a team organization first."
@@ -277,7 +281,7 @@ enum APISpend {
     // MARK: Aggregation
 
     static func displayName(for id: String?, keys: [String: APIKeyInfo]) -> String {
-        guard let id else { return "No API key (Console / sign-in)" }
+        guard let id else { return "No API key (console, playground or sign-in)" }
         return keys[id]?.name ?? "…" + String(id.suffix(6))
     }
 
@@ -340,19 +344,23 @@ enum APISpend {
 
 // MARK: - Keychain storage for the Admin key
 
-enum AdminKeyStore {
-    static let service = "com.lcharvol.claude-god.admin-api-key"
+struct AdminKeyStore {
+    let service: String
     static let account = "default"
 
-    private static var baseQuery: [String: Any] {
+    /// Kept at its original service name so existing users keep their key.
+    static let anthropic = AdminKeyStore(service: "com.lcharvol.claude-god.admin-api-key")
+    static let openAI = AdminKeyStore(service: "com.lcharvol.claude-god.openai-admin-key")
+
+    private var baseQuery: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: Self.account,
         ]
     }
 
-    static func load() -> String? {
+    func load() -> String? {
         let query = baseQuery.merging([
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
@@ -367,7 +375,7 @@ enum AdminKeyStore {
     }
 
     @discardableResult
-    static func save(_ key: String) -> Bool {
+    func save(_ key: String) -> Bool {
         let data = Data(key.utf8)
         let updateStatus = SecItemUpdate(baseQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if updateStatus == errSecSuccess { return true }
@@ -384,7 +392,7 @@ enum AdminKeyStore {
         return addStatus == errSecSuccess
     }
 
-    static func delete() {
+    func delete() {
         let status = SecItemDelete(baseQuery as CFDictionary)
         if status != errSecSuccess && status != errSecItemNotFound {
             Log.error("AdminKeyStore.delete: status \(status)")
@@ -394,7 +402,72 @@ enum AdminKeyStore {
 
 // MARK: - Manager (side effects: network, keychain, published state)
 
+/// One step of the "How to get an Admin key" guide.
+struct SpendGuideStep: Identifiable {
+    let id: Int
+    let title: String
+    let detail: String
+    let link: (label: String, url: String)?
+}
+
+/// Everything vendor-specific about reading API spend.
+struct SpendBackend {
+    let provider: ProviderID
+    /// "Anthropic", "OpenAI" — used in titles and help texts.
+    let vendorName: String
+    let keyPrefix: String
+    let keyPlaceholder: String
+    /// Shown when a pasted key doesn't start with `keyPrefix`.
+    let invalidKeyHint: String
+    let keyStore: AdminKeyStore
+    /// How stale the vendor's cost data can be, shown under the numbers.
+    let latencyNote: String
+    let guideSteps: [SpendGuideStep]
+    /// Blocking fetch, run on a background queue.
+    let fetchSummary: (_ adminKey: String, _ now: Date) -> Result<APISpend.Summary, APISpend.FetchError>
+}
+
+extension SpendBackend {
+    static let anthropic = SpendBackend(
+        provider: .anthropic,
+        vendorName: "Anthropic",
+        keyPrefix: APISpend.adminKeyPrefix,
+        keyPlaceholder: "sk-ant-admin…",
+        invalidKeyHint: "That isn't an Admin API key — those start with \(APISpend.adminKeyPrefix). Regular API keys (sk-ant-api…) and OAuth tokens (sk-ant-oat…) won't work here.",
+        keyStore: .anthropic,
+        latencyNote: "It can lag up to 24 hours.",
+        guideSteps: [
+            SpendGuideStep(
+                id: 1,
+                title: "Use a team organization",
+                detail: "Individual Console accounts (named like \"Your Individual Org\") can't use the Admin API. In Console → Settings → Organization, click \"Convert to team\".",
+                link: ("Open Organization settings", "https://platform.claude.com/settings/organization")
+            ),
+            SpendGuideStep(
+                id: 2,
+                title: "Be an admin",
+                detail: "Only members with the admin role can create Admin keys. If your company's org is managed by someone else, ask them to make you an admin or to create the key.",
+                link: nil
+            ),
+            SpendGuideStep(
+                id: 3,
+                title: "Create an Admin key",
+                detail: "Console → Settings → Admin keys → Create. It starts with sk-ant-admin. Regular API keys (sk-ant-api…) and OAuth tokens (sk-ant-oat…) won't work. Setting an expiry is a good idea.",
+                link: ("Open Admin keys", "https://platform.claude.com/settings/admin-keys")
+            ),
+            SpendGuideStep(
+                id: 4,
+                title: "Paste it into Settings",
+                detail: "Settings → API key spend. Anthropic's cost data lags 4–24 hours, so the last few hours of spend may not be in it yet.",
+                link: nil
+            ),
+        ],
+        fetchSummary: APISpendManager.fetchAnthropicSummary
+    )
+}
+
 final class APISpendManager: ObservableObject {
+    let backend: SpendBackend
     @Published private(set) var summary: APISpend.Summary?
     @Published private(set) var isLoading = false
     @Published private(set) var error: APISpend.FetchError?
@@ -406,14 +479,15 @@ final class APISpendManager: ObservableObject {
     /// Bumped on every refresh / key change so a slow response can't overwrite newer state.
     private var generation = 0
 
-    init() {
-        hasAdminKey = AdminKeyStore.load() != nil
+    init(backend: SpendBackend = .anthropic) {
+        self.backend = backend
+        hasAdminKey = backend.keyStore.load() != nil
     }
 
     func setAdminKey(_ raw: String) -> Result<Void, APISpend.FetchError> {
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard key.hasPrefix(APISpend.adminKeyPrefix) else { return .failure(.invalidKeyFormat) }
-        guard AdminKeyStore.save(key) else { return .failure(.transport("Could not save the key to the Keychain.")) }
+        guard key.hasPrefix(backend.keyPrefix) else { return .failure(.invalidKeyFormat(backend.invalidKeyHint)) }
+        guard backend.keyStore.save(key) else { return .failure(.transport("Could not save the key to the Keychain.")) }
         hasAdminKey = true
         summary = nil
         refresh()
@@ -421,7 +495,7 @@ final class APISpendManager: ObservableObject {
     }
 
     func removeAdminKey() {
-        AdminKeyStore.delete()
+        backend.keyStore.delete()
         generation += 1
         hasAdminKey = false
         summary = nil
@@ -436,7 +510,7 @@ final class APISpendManager: ObservableObject {
     }
 
     func refresh() {
-        guard let adminKey = AdminKeyStore.load() else {
+        guard let adminKey = backend.keyStore.load() else {
             hasAdminKey = false
             return
         }
@@ -445,8 +519,10 @@ final class APISpendManager: ObservableObject {
         isLoading = true
         error = nil
 
+        let fetch = backend.fetchSummary
+        let vendor = backend.vendorName
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Self.fetchSummary(adminKey: adminKey, now: Date())
+            let result = fetch(adminKey, Date())
             DispatchQueue.main.async {
                 guard let self, token == self.generation else { return }
                 switch result {
@@ -454,7 +530,7 @@ final class APISpendManager: ObservableObject {
                     self.summary = summary
                     self.error = nil
                 case .failure(let error):
-                    Log.error("APISpend refresh failed: \(error.localizedDescription)")
+                    Log.error("APISpend (\(vendor)) refresh failed: \(error.localizedDescription)")
                     self.error = error
                 }
                 self.isLoading = false
@@ -464,7 +540,7 @@ final class APISpendManager: ObservableObject {
 
     // MARK: Blocking fetch (runs on a background queue)
 
-    private static func fetchSummary(adminKey: String, now: Date) -> Result<APISpend.Summary, APISpend.FetchError> {
+    static func fetchAnthropicSummary(adminKey: String, now: Date) -> Result<APISpend.Summary, APISpend.FetchError> {
         let costPath = "/v1/organizations/analytics/cost"
         let daily = fetchAllCostPages(path: costPath, adminKey: adminKey) { APISpend.dailyCostQuery(now: now, page: $0) }
         let today: Result<(rows: [APISpend.CostRow], refreshedAt: Date?), APISpend.FetchError> =
@@ -536,6 +612,13 @@ final class APISpendManager: ObservableObject {
         guard let request = APISpend.request(path: path, query: query, adminKey: adminKey) else {
             return .failure(.transport("Could not build request for \(path)"))
         }
+        return send(request, classify: APISpend.classify(status:data:))
+    }
+
+    /// Synchronous send through the cache-free session; `classify` maps a status
+    /// and body to the vendor's errors. Only ever called from a background queue.
+    static func send(_ request: URLRequest,
+                     classify: @escaping (Int, Data) -> APISpend.FetchError?) -> Result<Data, APISpend.FetchError> {
         let semaphore = DispatchSemaphore(value: 0)
         var outcome: Result<Data, APISpend.FetchError> = .failure(.transport("No response"))
         NetworkSession.uncached.dataTask(with: request) { data, response, error in
@@ -546,7 +629,7 @@ final class APISpendManager: ObservableObject {
             }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             let body = data ?? Data()
-            outcome = APISpend.classify(status: status, data: body).map { .failure($0) } ?? .success(body)
+            outcome = classify(status, body).map { .failure($0) } ?? .success(body)
         }.resume()
         semaphore.wait()
         return outcome

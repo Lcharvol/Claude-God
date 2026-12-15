@@ -546,3 +546,60 @@ struct MetricTile: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+// MARK: Notice banner
+
+/// Inline tinted notice for warnings and errors that sit above content.
+struct NoticeBanner: View {
+    let icon: String
+    let text: String
+    var tint: Color = .orange
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: icon)
+                .shFont(11, weight: .medium)
+                .foregroundColor(tint)
+                .padding(.top, 1)
+            Text(text)
+                .shFont(11)
+                .foregroundColor(.primary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
+                .fill(tint.opacity(0.1))
+        )
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Message state
+
+/// Centered icon + title + explanation, for empty and unavailable states.
+struct MessageState: View {
+    let icon: String
+    let title: String
+    let message: String
+    /// Breathing room above and below; full-screen states keep the default.
+    var verticalPadding: CGFloat = 40
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .shFont(26, weight: .light)
+                .foregroundColor(.secondary)
+            Text(title)
+                .shFont(13, weight: .semibold)
+            Text(message)
+                .shFont(11)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, verticalPadding)
+    }
+}

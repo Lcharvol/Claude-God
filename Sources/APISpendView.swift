@@ -19,12 +19,13 @@ private enum APISpendFormat {
 
 // MARK: - Tab
 
+/// API tab: 30-day API spend as the hero, its daily trend, then spend per key.
 struct APISpendTabView: View {
     @ObservedObject var spend: APISpendManager
     let openSettings: () -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             if !spend.hasAdminKey {
                 setupPrompt
             } else if let summary = spend.summary {
@@ -32,14 +33,17 @@ struct APISpendTabView: View {
                 content(summary)
             } else if spend.isLoading {
                 VStack(spacing: 8) {
-                    ProgressView()
-                    Text("Loading API spend…").shFont(11).foregroundColor(.secondary)
+                    ProgressView().controlSize(.small)
+                    Text("Loading API spend…")
+                        .shFont(11)
+                        .foregroundColor(.secondary)
                 }
-                .frame(maxWidth: .infinity, minHeight: 200)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
             } else if let error = spend.error {
                 errorBanner(error)
                 if error.isSetupProblem {
-                    SHCard { AdminKeyGuide(isInitiallyExpanded: true) }
+                    guideGroup(isInitiallyExpanded: true)
                     HStack(spacing: 6) {
                         SHButton(label: "Replace key", icon: "key", style: .outline, action: openSettings)
                         SHButton(label: "Retry", icon: "arrow.clockwise", style: .ghost) { spend.refresh() }
@@ -52,126 +56,182 @@ struct APISpendTabView: View {
         .onAppear { spend.refreshIfStale() }
     }
 
+    // MARK: Pure helpers
+
+    /// Average spend per day over the days the summary covers.
+    static func dailyAverage(_ summary: APISpend.Summary) -> Double {
+        summary.dailyTotals.isEmpty ? 0 : summary.month / Double(summary.dailyTotals.count)
+    }
+
+    static func share(of key: APISpend.KeySpend, in summary: APISpend.Summary) -> Double {
+        summary.month > 0 ? key.month / summary.month : 0
+    }
+
+    // MARK: Setup and errors
+
     private var setupPrompt: some View {
-        VStack(spacing: 10) {
-            VStack(spacing: 6) {
-                Image(systemName: "key.horizontal")
-                    .shFont(24, weight: .medium)
-                    .foregroundColor(.secondary.opacity(0.5))
-                Text("See spend per API key")
-                    .shFont(13, weight: .semibold)
-                Text("Spend per Anthropic API key comes from the Console's\nAdmin API, so it needs an Admin API key.")
-                    .shFont(11)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 8)
-            SHCard { AdminKeyGuide(isInitiallyExpanded: true) }
+        VStack(spacing: 12) {
+            MessageState(
+                icon: "key.horizontal",
+                title: "See spend per API key",
+                message: "Spend per Anthropic API key comes from the Console's\nAdmin API, so it needs an Admin API key.",
+                verticalPadding: 0
+            )
+            guideGroup(isInitiallyExpanded: true)
             SHButton(label: "Add Admin key", icon: "plus", style: .primary, action: openSettings)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 20)
+    }
+
+    private func guideGroup(isInitiallyExpanded: Bool) -> some View {
+        InsetGroup {
+            AdminKeyGuide(isInitiallyExpanded: isInitiallyExpanded)
+                .padding(.vertical, 10)
         }
     }
 
     private func errorBanner(_ error: APISpend.FetchError) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
-            Text(error.localizedDescription).shFont(11).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color.orange.opacity(0.08)))
+        NoticeBanner(icon: "exclamationmark.triangle.fill", text: error.localizedDescription, tint: .orange)
     }
+
+    // MARK: Content
 
     @ViewBuilder
     private func content(_ summary: APISpend.Summary) -> some View {
+        hero(summary)
+
         HStack(spacing: 6) {
-            SHStatCard(label: "Today", value: APISpendFormat.cost(summary.today), sub: "so far")
-            SHStatCard(label: "7 days", value: APISpendFormat.cost(summary.week))
-            SHStatCard(label: "30 days", value: APISpendFormat.cost(summary.month), sub: "\(summary.keys.count) keys")
+            MetricTile(label: "Today", value: APISpendFormat.cost(summary.today), footnote: "so far")
+            MetricTile(label: "7 days", value: APISpendFormat.cost(summary.week))
+            MetricTile(label: "Daily average", value: APISpendFormat.cost(Self.dailyAverage(summary)))
         }
 
-        if summary.dailyTotals.contains(where: { $0 > 0 }) {
-            SHCard {
-                VStack(alignment: .leading, spacing: 6) {
-                    SHLabel("Daily spend (UTC)")
+        keysSection(summary)
+        footer(summary)
+    }
+
+    private func hero(_ summary: APISpend.Summary) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("API spend · last 30 days")
+                    .shFont(11, weight: .medium)
+                    .foregroundColor(.secondary)
+                Text(APISpendFormat.cost(summary.month))
+                    .shFont(32, weight: .bold, design: .rounded)
+                    .contentTransition(.numericText())
+                Text(summary.keys.count == 1 ? "1 key with spend" : "\(summary.keys.count) keys with spend")
+                    .shFont(11)
+                    .foregroundColor(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+
+            if summary.dailyTotals.contains(where: { $0 > 0 }) {
+                VStack(alignment: .trailing, spacing: 4) {
                     SparklineView(data: summary.dailyTotals, labels: summary.dayLabels)
-                        .frame(height: 50)
+                        .frame(height: 56)
+                    Text("Daily, UTC")
+                        .shFont(9)
+                        .foregroundColor(.secondary)
                 }
             }
         }
+        .padding(.top, 4)
+    }
 
-        SHCard {
-            VStack(alignment: .leading, spacing: 8) {
-                SHLabel("By API key · 30 days")
+    private func keysSection(_ summary: APISpend.Summary) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "By API key", trailing: "30 days")
+            InsetGroup {
                 if summary.keys.isEmpty {
                     Text("No API spend in the last 30 days.")
-                        .shFont(11).foregroundColor(.secondary)
+                        .shFont(11)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 10)
                 } else {
-                    ForEach(summary.keys) { key in
-                        APIKeySpendRow(key: key, share: summary.month > 0 ? key.month / summary.month : 0)
+                    ForEach(Array(summary.keys.enumerated()), id: \.element.id) { index, key in
+                        if index > 0 { GroupDivider() }
+                        APIKeySpendRow(key: key, share: Self.share(of: key, in: summary))
                     }
                 }
             }
         }
+    }
 
-        HStack(spacing: 6) {
+    private func footer(_ summary: APISpend.Summary) -> some View {
+        HStack(alignment: .top, spacing: 8) {
             Text(freshnessText(summary))
-                .shFont(11)
+                .shFont(10)
                 .foregroundColor(.secondary)
-            Spacer()
-            SHButton(label: spend.isLoading ? "Refreshing" : "Refresh", icon: "arrow.clockwise", style: .ghost, isLoading: spend.isLoading) {
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            SHButton(
+                label: spend.isLoading ? "Reloading" : "Reload",
+                icon: spend.isLoading ? nil : "arrow.clockwise",
+                style: .ghost,
+                isLoading: spend.isLoading
+            ) {
                 spend.refresh()
             }
             .disabled(spend.isLoading)
+            .help("Fetch cost data from the Anthropic Admin API")
         }
+        .padding(.top, 2)
     }
 
     private func freshnessText(_ summary: APISpend.Summary) -> String {
         summary.dataRefreshedAt
-            .map { "Anthropic data as of \(APISpendFormat.relative($0)) (lags up to 24h)" }
-            ?? "No data available yet for this range"
+            .map { "Anthropic data as of \(APISpendFormat.relative($0)). It can lag up to 24 hours." }
+            ?? "No data available yet for this range."
     }
 }
 
+/// One API key: name, hint, status, 30-day cost, share bar, and today / 7-day split.
 private struct APIKeySpendRow: View {
     let key: APISpend.KeySpend
     let share: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(key.name)
-                    .shFont(11, weight: .medium)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let hint = key.partialKeyHint {
-                    Text(hint)
-                        .shFont(10, design: .monospaced)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                }
-                if !key.isActive, let status = key.status {
-                    Text(status)
-                        .shFont(10, weight: .medium)
-                        .foregroundColor(.orange)
-                }
-                Spacer(minLength: 4)
-                Text(APISpendFormat.cost(key.month))
-                    .shFont(11, weight: .semibold, design: .monospaced)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.06))
-                    Capsule().fill(Color.accentColor.opacity(0.7))
-                        .frame(width: max(2, geo.size.width * share))
-                }
-            }
-            .frame(height: 4)
-            Text("Today \(APISpendFormat.cost(key.today)) · 7d \(APISpendFormat.cost(key.week)) · \(Int((share * 100).rounded()))%")
-                .shFont(10, design: .monospaced)
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "key")
+                .shFont(11, weight: .medium)
                 .foregroundColor(.secondary)
+                .frame(width: 16)
+                .padding(.top, 1)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(key.name)
+                        .shFont(12)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let hint = key.partialKeyHint {
+                        Text(hint)
+                            .shFont(10, design: .monospaced)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    if !key.isActive, let status = key.status {
+                        Text(status)
+                            .shFont(10, weight: .medium)
+                            .foregroundColor(.orange)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.orange.opacity(0.1)))
+                    }
+                    Spacer(minLength: 4)
+                    Text(APISpendFormat.cost(key.month))
+                        .shFont(12, weight: .semibold, design: .monospaced)
+                }
+                UsageBar(fraction: share, tint: Theme.accent.opacity(0.75))
+                Text("Today \(APISpendFormat.cost(key.today)) · 7d \(APISpendFormat.cost(key.week)) · \(Int((share * 100).rounded()))% of total")
+                    .shFont(10)
+                    .foregroundColor(.secondary)
+            }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
     }
 }
 

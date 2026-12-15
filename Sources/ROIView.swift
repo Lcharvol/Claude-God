@@ -245,28 +245,3 @@ struct ROIView: View {
         .padding(.top, 2)
     }
 }
-
-// MARK: - Message state
-
-/// Centered icon + title + explanation, for empty and unavailable states.
-struct MessageState: View {
-    let icon: String
-    let title: String
-    let message: String
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .shFont(26, weight: .light)
-                .foregroundColor(.secondary)
-            Text(title)
-                .shFont(13, weight: .semibold)
-            Text(message)
-                .shFont(11)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
-    }
-}

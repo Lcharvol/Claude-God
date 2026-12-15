@@ -110,6 +110,8 @@ Sources/
   HotkeyManager.swift     — Global ⌥⌘C hotkey (Carbon API)
   AppShortcuts.swift      — Shortcuts.app intents
   UpdateChecker.swift     — GitHub release checker
+  Providers/              — Non-Anthropic subscriptions (ChatGPT via Codex CLI, Gemini via Gemini CLI):
+                            shared types, per-provider fetch + log parsing, ProvidersManager, usage view
 Widget/
   ClaudeGodWidget.swift   — WidgetKit desktop widget
 ```

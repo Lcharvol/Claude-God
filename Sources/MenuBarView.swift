@@ -62,7 +62,7 @@ struct MenuBarView: View {
 
     @ViewBuilder
     private var content: some View {
-        if !manager.isAuthenticated || manager.showSettings {
+        if !manager.hasAnyProvider || manager.showSettings {
             SettingsView(manager: manager)
         } else {
             switch manager.selectedTab {
@@ -79,9 +79,35 @@ struct MenuBarView: View {
         }
     }
 
+    /// Usage tab: a provider picker once several subscriptions are active, then
+    /// that provider's screen. Claude keeps its own richer view.
     @ViewBuilder
     private var usageContent: some View {
-        if manager.isLoading && manager.lastRefresh == nil {
+        let providers = manager.usageProviders
+        VStack(spacing: 12) {
+            if providers.count > 1 {
+                ProviderPicker(providers: providers, selection: $manager.selectedProvider)
+            }
+            if manager.selectedProvider == .anthropic || !providers.contains(manager.selectedProvider) {
+                claudeUsageContent
+            } else {
+                ProviderUsageView(
+                    provider: manager.selectedProvider,
+                    state: manager.providers.state(for: manager.selectedProvider)
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var claudeUsageContent: some View {
+        if !manager.isAuthenticated {
+            MessageState(
+                icon: ProviderID.anthropic.icon,
+                title: "Claude Code not signed in",
+                message: "Run `claude auth login` in Terminal, or sign in from Settings."
+            )
+        } else if manager.isLoading && manager.lastRefresh == nil {
             loadingView
         // hasUsageData intentionally checks `extraUsage != nil` and not
         // `extraUsageQuota != nil`: the latter also requires isEnabled + a
@@ -120,9 +146,19 @@ struct MenuBarView: View {
     // MARK: - Header
 
     private var sectionTitle: String {
-        if !manager.isAuthenticated { return "Welcome" }
+        if !manager.hasAnyProvider { return "Welcome" }
         if manager.showSettings { return "Settings" }
         return NavItem.forTab(manager.selectedTab).label
+    }
+
+    /// Plan of the provider on screen: the other providers' plans only show on
+    /// their own Usage page, everywhere else it's Claude's subscription.
+    private var headerPlan: String? {
+        let isOtherProvider = !manager.showSettings && manager.selectedTab == .usage
+            && manager.selectedProvider != .anthropic
+        return isOtherProvider
+            ? manager.providers.state(for: manager.selectedProvider).snapshot?.plan
+            : manager.subscriptionType
     }
 
     private var header: some View {
@@ -131,8 +167,8 @@ struct MenuBarView: View {
                 Text(sectionTitle)
                     .shFont(15, weight: .semibold)
                 HStack(spacing: 5) {
-                    if !manager.subscriptionType.isEmpty {
-                        Text(manager.subscriptionType.capitalized)
+                    if let plan = headerPlan, !plan.isEmpty {
+                        Text(plan.capitalized)
                             .shFont(11, weight: .medium)
                             .foregroundColor(.secondary)
                     }
@@ -196,8 +232,9 @@ struct MenuBarView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
-            if manager.isAuthenticated {
-                ForEach(NavItem.all) { item in
+            if manager.hasAnyProvider {
+                // Usage covers every provider; the other tabs read Claude Code data.
+                ForEach(NavItem.all.filter { $0.tab == .usage || manager.isAuthenticated }) { item in
                     SidebarButton(
                         icon: item.icon,
                         label: "\(item.label) (⌘\(String(item.shortcut.character)))",
@@ -211,7 +248,7 @@ struct MenuBarView: View {
 
             Spacer(minLength: 8)
 
-            if manager.isAuthenticated {
+            if manager.hasAnyProvider {
                 SidebarButton(
                     icon: "arrow.clockwise",
                     label: manager.isLoading ? "Refreshing…" : "Refresh (⌘R)"

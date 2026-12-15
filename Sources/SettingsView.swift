@@ -17,6 +17,7 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             accountSection
+            ProvidersSettingsSection(providers: manager.providers)
             generalSection
             menuBarSection
             notificationsSection
@@ -506,5 +507,42 @@ struct SettingsView: View {
             return
         }
         NSWorkspace.shared.open(url)
+    }
+}
+
+// MARK: - Providers
+
+/// One toggle per non-Anthropic subscription, with whether its CLI was found.
+private struct ProvidersSettingsSection: View {
+    @ObservedObject var providers: ProvidersManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "Other subscriptions")
+            InsetGroup {
+                ForEach(Array(providers.providers.map(\.id).enumerated()), id: \.element) { index, id in
+                    if index > 0 { GroupDivider() }
+                    ToggleRow(title: id.displayName, subtitle: status(of: id), isOn: binding(for: id))
+                }
+            }
+        }
+    }
+
+    private func status(of id: ProviderID) -> String {
+        let state = providers.state(for: id)
+        guard providers.enabled.contains(id) else { return "Hidden" }
+        if let error = state.error, !error.isAbsence { return error.message }
+        if state.snapshot != nil { return "Connected via \(id.cliName)" }
+        if state.isLoading { return "Checking…" }
+        return "Run `\(id.loginCommand)` to sign in with \(id.cliName)"
+    }
+
+    private func binding(for id: ProviderID) -> Binding<Bool> {
+        Binding(
+            get: { providers.enabled.contains(id) },
+            set: { isOn in
+                providers.enabled = isOn ? providers.enabled.union([id]) : providers.enabled.subtracting([id])
+            }
+        )
     }
 }

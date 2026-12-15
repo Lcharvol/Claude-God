@@ -415,6 +415,22 @@ class UsageManager: ObservableObject {
     let githubPluginManager = GitHubPluginManager()
     let genericPluginManager = GenericPluginManager()
 
+    // MARK: - Other subscription providers (ChatGPT, Gemini)
+
+    let providers = ProvidersManager()
+
+    /// Provider shown in the Usage tab.
+    @Published var selectedProvider: ProviderID = .anthropic
+
+    /// Providers with something to show, in display order: Claude when signed in,
+    /// then each other provider whose CLI is set up.
+    var usageProviders: [ProviderID] {
+        (isAuthenticated ? [ProviderID.anthropic] : []) + providers.activeProviders
+    }
+
+    /// Whether any provider is usable — gates the main UI instead of Claude alone.
+    var hasAnyProvider: Bool { !usageProviders.isEmpty }
+
     // MARK: - État de l'interface
 
     @Published var showSettings = false
@@ -543,7 +559,7 @@ class UsageManager: ObservableObject {
     var allNotifiableQuotas: [UsageQuota] {
         var result = quotas
         if let e = extraUsageQuota { result.append(e) }
-        return result
+        return result + providers.taggedQuotas
     }
 
     /// All selectable ring options: timer (if available) + live API quotas + extra usage.
@@ -551,7 +567,7 @@ class UsageManager: ObservableObject {
         var opts = quotas
         if let t = sessionTimerQuota { opts.insert(t, at: 0) }
         if let e = extraUsageQuota { opts.append(e) }
-        return opts
+        return opts + providers.taggedQuotas
     }
 
     /// Up to 3 quota labels displayed as concentric rings in Rings mode.
@@ -960,6 +976,26 @@ class UsageManager: ObservableObject {
             self?.objectWillChange.send()
         }.store(in: &cancellables)
 
+        providers.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }.store(in: &cancellables)
+
+        // Alerts and the widget follow the other providers' quotas too. Debounced
+        // so the per-provider updates of one refresh round trigger one check.
+        providers.$states
+            .dropFirst()
+            .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.checkNotifications()
+                self.checkCustomAlerts()
+                self.updateWidgetData()
+                if !self.usageProviders.contains(self.selectedProvider),
+                   let first = self.usageProviders.first {
+                    self.selectedProvider = first
+                }
+            }.store(in: &cancellables)
+
         // The account context must be in place before the first credential load,
         // or startup would briefly adopt the default account's token.
         applyActiveAccountContext()
@@ -1001,6 +1037,8 @@ class UsageManager: ObservableObject {
         if notificationsEnabled {
             requestNotificationPermission()
         }
+
+        providers.refreshAll()
 
         if isAuthenticated {
             // Delay first API call to avoid racing with Claude Code on startup
@@ -1441,6 +1479,7 @@ class UsageManager: ObservableObject {
     /// backoff keeps growing if the server is still limiting; only a 200 resets it.
     func refresh() {
         rateLimitedUntil = nil
+        providers.refreshAll(force: true)
         refreshInternal()
     }
 
@@ -1449,6 +1488,7 @@ class UsageManager: ObservableObject {
     /// so every popover open would otherwise fire another request.
     func refreshIfStale() {
         let staleThreshold: TimeInterval = 120
+        providers.refreshIfStale()
         if let last = lastRefresh, Date().timeIntervalSince(last) < staleThreshold { return }
         Log.info("Data stale (>2min) — auto-refreshing on popover open")
         autoRefresh()
@@ -1456,6 +1496,7 @@ class UsageManager: ObservableObject {
 
     /// Auto-refresh — respects rate limit cooldown
     func autoRefresh() {
+        providers.refreshIfStale()
         if let until = rateLimitedUntil, Date() < until {
             Log.info("Auto-refresh skipped, rate limited for \(Int(until.timeIntervalSinceNow))s more")
             return
@@ -1474,7 +1515,10 @@ class UsageManager: ObservableObject {
         }
         guard !isLoading else { return }
         guard isAuthenticated, auth.accessToken != nil else {
-            errorMessage = "Not authenticated — run `claude auth login` in Terminal"
+            // Users of ChatGPT or Gemini only must not see a Claude sign-in error.
+            if providers.activeProviders.isEmpty {
+                errorMessage = "Not authenticated — run `claude auth login` in Terminal"
+            }
             return
         }
 

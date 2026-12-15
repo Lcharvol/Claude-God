@@ -48,6 +48,7 @@ targets:
     sources:
       - path: Widget
         excludes:
+          - "*.entitlements"
           - "Info.plist"
     info:
       path: Widget/Info.plist
@@ -67,3 +68,14 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
         GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: true
+    # WidgetKit only loads sandboxed extensions. The app isn't sandboxed and
+    # writes to ~/Library/Preferences/group.com.lcharvol.claude-god.plist, so
+    # the widget reads that domain through a shared-preference exception
+    # (works with ad-hoc signing — no team ID / provisioning profile needed).
+    entitlements:
+      path: Widget/ClaudeGodWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.temporary-exception.shared-preference.read-only:
+          - group.com.lcharvol.claude-god

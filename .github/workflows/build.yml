@@ -86,10 +86,14 @@ jobs:
               "OTHER_CODE_SIGN_FLAGS=--timestamp --options=runtime"
             )
           else
+            # Ad-hoc sign (identity "-") rather than skip signing: an unsigned
+            # widget extension carries no entitlements (no sandbox), so
+            # WidgetKit never registers it and it never shows in the gallery.
             SIGN_ARGS=(
               "CODE_SIGN_IDENTITY=-"
-              "CODE_SIGNING_REQUIRED=NO"
-              "CODE_SIGNING_ALLOWED=NO"
+              "CODE_SIGN_STYLE=Manual"
+              "CODE_SIGNING_REQUIRED=YES"
+              "CODE_SIGNING_ALLOWED=YES"
             )
           fi
           xcodebuild \

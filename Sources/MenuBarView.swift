@@ -71,7 +71,7 @@ struct MenuBarView: View {
             switch manager.selectedTab {
             case .analytics: AnalyticsView(manager: manager)
             case .timeline: DayTimelineView(manager: manager)
-            case .roi: roiView
+            case .roi: ROIView(manager: manager)
             case .api:
                 APISpendTabView(spend: manager.apiSpendManager) {
                     manager.showSettings = true
@@ -966,175 +966,6 @@ struct MenuBarView: View {
                         .shFont(11, weight: .medium, design: .monospaced)
                         .foregroundColor(.secondary)
                 }
-            }
-        }
-    }
-
-    private func modelColor(_ model: String) -> Color {
-        Theme.modelColor(model)
-    }
-
-    // MARK: - ROI View
-
-    @ViewBuilder
-    private var roiView: some View {
-        if !manager.isGitAvailable {
-            VStack(spacing: 12) {
-                Image(systemName: "exclamationmark.triangle")
-                    .shFont(24)
-                    .foregroundColor(.orange)
-                Text("Git not found")
-                    .shFont(13, weight: .semibold)
-                Text("Install Git to see your ROI metrics.")
-                    .shFont(11)
-                    .foregroundColor(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 200)
-        } else if manager.isLoadingROI {
-            VStack(spacing: 8) {
-                ProgressView()
-                Text("Analyzing git history...")
-                    .shFont(11)
-                    .foregroundColor(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 200)
-        } else if manager.roiStats.totalAssistedCommits == 0 {
-            VStack(spacing: 12) {
-                Image(systemName: "chart.bar.xaxis")
-                    .shFont(24)
-                    .foregroundColor(.secondary)
-                Text("No data yet")
-                    .shFont(13, weight: .semibold)
-                Text("Use Claude Code and commit to see your ROI.\nCommits within 2h of a session are tracked.")
-                    .shFont(11)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                Button("Refresh") { manager.refreshROI() }
-                    .shFont(11)
-            }
-            .frame(maxWidth: .infinity, minHeight: 200)
-        } else {
-            roiContent
-        }
-    }
-
-    @ViewBuilder
-    private var roiContent: some View {
-        let stats = manager.roiStats
-        VStack(alignment: .leading, spacing: 12) {
-            // Header stat cards
-            HStack(spacing: 8) {
-                SHStatCard(label: "Cost (30d)", value: formatCostCompact(stats.totalCost), sub: "\(stats.period) days")
-                SHStatCard(label: "Commits", value: "\(stats.totalAssistedCommits)", sub: "\(stats.totalLinesChanged) lines")
-                SHStatCard(label: "$/commit", value: formatCostCompact(stats.costPerCommit), sub: formatCostCompact(stats.costPerLine) + "/line")
-            }
-
-            // Daily trend sparkline
-            if !stats.dailyTrend.isEmpty {
-                SHCard {
-                    VStack(alignment: .leading, spacing: 6) {
-                        SHLabel("30-day trend")
-                        roiSparkline(data: stats.dailyTrend)
-                    }
-                }
-            }
-
-            // By project
-            if !stats.byProject.isEmpty {
-                SHCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SHLabel("Projects")
-                        ForEach(stats.byProject.prefix(5)) { project in
-                            HStack(spacing: 6) {
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(Theme.accent)
-                                    .frame(width: 3, height: 20)
-                                Text(project.projectName)
-                                    .shFont(11, weight: .medium)
-                                    .lineLimit(1)
-                                Spacer()
-                                Text("\(project.assistedCommits)c")
-                                    .shFont(11, design: .monospaced)
-                                    .foregroundColor(.secondary)
-                                Text(formatCostCompact(project.costPerCommit) + "/c")
-                                    .shFont(11, weight: .semibold, design: .monospaced)
-                                    .fixedSize()
-                            }
-                        }
-                    }
-                }
-            }
-
-            // By model
-            if !stats.byModel.isEmpty {
-                SHCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SHLabel("Model efficiency")
-                        ForEach(Array(stats.byModel.enumerated()), id: \.offset) { _, entry in
-                            HStack {
-                                Circle()
-                                    .fill(modelColor(entry.model))
-                                    .frame(width: 8, height: 8)
-                                Text(entry.model)
-                                    .shFont(11, weight: .medium)
-                                    .frame(width: 50, alignment: .leading)
-                                Spacer()
-                                Text(formatCostCompact(entry.cost))
-                                    .shFont(11, design: .monospaced)
-                                    .foregroundColor(.secondary)
-                                Text(formatCostCompact(entry.avgCostPerCommit) + "/commit")
-                                    .shFont(11, weight: .semibold, design: .monospaced)
-                                    .fixedSize()
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Trend summary
-            roiTrendSummary(stats: stats)
-        }
-    }
-
-    private func roiSparkline(data: [(date: Date, cost: Double, commits: Int)]) -> some View {
-        let maxCommits = data.map(\.commits).max() ?? 1
-        return HStack(alignment: .bottom, spacing: 1) {
-            ForEach(Array(data.enumerated()), id: \.offset) { _, entry in
-                let height = maxCommits > 0 ? CGFloat(entry.commits) / CGFloat(maxCommits) : 0
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(entry.commits > 0 ? Theme.accent.opacity(0.7) : Theme.muted)
-                    .frame(height: max(2, height * 40))
-            }
-        }
-        .frame(height: 44)
-    }
-
-    @ViewBuilder
-    private func roiTrendSummary(stats: ROIStats) -> some View {
-        let trend = stats.dailyTrend
-        if trend.count >= 10 {
-            let mid = trend.count / 2
-            let firstHalf = trend[0..<mid]
-            let secondHalf = trend[mid...]
-            let firstCommits = firstHalf.reduce(0) { $0 + $1.commits }
-            let secondCommits = secondHalf.reduce(0) { $0 + $1.commits }
-            let firstCost = firstHalf.reduce(0.0) { $0 + $1.cost }
-            let secondCost = secondHalf.reduce(0.0) { $0 + $1.cost }
-            let firstCPC = firstCommits > 0 ? firstCost / Double(firstCommits) : 0
-            let secondCPC = secondCommits > 0 ? secondCost / Double(secondCommits) : 0
-
-            if firstCPC > 0 {
-                let pctChange = ((secondCPC - firstCPC) / firstCPC) * 100
-                let improved = pctChange < 0
-                HStack {
-                    Image(systemName: improved ? "arrow.down.right" : "arrow.up.right")
-                        .shFont(11)
-                        .foregroundColor(improved ? .green : .orange)
-                    Text("Cost/commit \(improved ? "decreased" : "increased") \(String(format: "%.0f", abs(pctChange)))% this month")
-                        .shFont(11)
-                        .foregroundColor(.secondary)
-                }
-                .padding(.horizontal, 4)
             }
         }
     }
@@ -2781,10 +2612,6 @@ struct MenuBarView: View {
 
     private func formatCost(_ cost: Double) -> String {
         Format.cost(cost)
-    }
-
-    private func formatCostCompact(_ cost: Double) -> String {
-        Format.costCompact(cost)
     }
 
     private func formatUtilization(_ value: Double) -> String {

@@ -114,6 +114,8 @@ Sources/
                             shared types, per-provider fetch + log parsing, ProvidersManager, usage view
 Widget/
   ClaudeGodWidget.swift   — WidgetKit desktop widget
+Shared/
+  WidgetPayload.swift     — App ↔ widget data format (compiled into both targets)
 ```
 
 ## Build & Run

@@ -2184,28 +2184,76 @@ class UsageManager: ObservableObject {
 
     // MARK: - Widget data sharing
 
-    private var lastWidgetQuotaHash: Int = 0
+    private var lastWidgetPayload: WidgetPayload?
+
+    /// Max gauges per provider: the widget fits four rings for a single
+    /// provider and two bars per row when several are stacked.
+    private static let widgetGaugesPerProvider = 4
 
     private func updateWidgetData() {
-        // Skip widget update if quotas haven't changed
-        let currentHash = quotas.map { "\($0.label):\(Int($0.utilization))" }.joined().hashValue
-        guard currentHash != lastWidgetQuotaHash else { return }
-        lastWidgetQuotaHash = currentHash
-
-        let defaults = UserDefaults(suiteName: "group.com.lcharvol.claude-god") ?? .standard
-        let quotaData = quotas.enumerated().map { index, q in
-            ["utilization": q.utilization, "labelIndex": Double(index)]
+        let payload = Self.widgetPayload(
+            claudeQuotas: isAuthenticated ? quotas : [],
+            others: providers.activeProviders.map { ($0, providers.state(for: $0).snapshot?.quotas ?? []) },
+            todayCost: todayStats.totalCost,
+            todayMessages: todayStats.totalMessages,
+            now: Date()
+        )
+        let defaults = UserDefaults(suiteName: WidgetPayload.appGroup) ?? .standard
+        guard let data = payload.encoded() else {
+            Log.error("Failed to encode widget payload")
+            return
         }
-        if let data = try? JSONEncoder().encode(quotaData) {
-            defaults.set(data, forKey: UDKey.widgetQuotas)
-        }
-        defaults.set(todayStats.totalCost, forKey: UDKey.widgetTodayCost)
-        defaults.set(todayStats.totalMessages, forKey: UDKey.widgetTodayMessages)
-        defaults.set(Date().timeIntervalSince1970, forKey: UDKey.widgetLastUpdate)
+        // Always write, so the widget's staleness hint sees the fresh timestamp
+        // on its next timeline; only force a reload when something visible changed.
+        defaults.set(data, forKey: WidgetPayload.defaultsKey)
+        let hasVisibleChange = payload.sections != lastWidgetPayload?.sections
+            || payload.todayCost != lastWidgetPayload?.todayCost
+        lastWidgetPayload = payload
+        guard hasVisibleChange else { return }
 
         if #available(macOS 14.0, *) {
             WidgetCenter.shared.reloadAllTimelines()
         }
+    }
+
+    /// The widget's sections: Claude first (session, then weekly, then the
+    /// fullest model limits), then each other provider, fullest window first.
+    static func widgetPayload(claudeQuotas: [UsageQuota],
+                              others: [(ProviderID, [UsageQuota])],
+                              todayCost: Double,
+                              todayMessages: Int,
+                              now: Date) -> WidgetPayload {
+        let claudeOrder: (UsageQuota) -> Int = { quota in
+            quota.label.hasPrefix("Session") ? 0 : quota.label.hasPrefix("Weekly (all") ? 1 : 2
+        }
+        let claude = claudeQuotas.sorted {
+            (claudeOrder($0), -$0.utilization) < (claudeOrder($1), -$1.utilization)
+        }
+        let rows = [(ProviderID.anthropic, claude)]
+            + others.map { ($0.0, $0.1.sorted { $0.utilization > $1.utilization }) }
+        let sections = rows.map { provider, quotas in
+            WidgetPayload.Section(
+                provider: provider.rawValue,
+                name: provider.displayName,
+                gauges: quotas.prefix(widgetGaugesPerProvider).map {
+                    WidgetPayload.Gauge(label: widgetLabel($0.label), utilization: $0.utilization)
+                }
+            )
+        }
+        return WidgetPayload(sections: sections, todayCost: todayCost,
+                             todayMessages: todayMessages, updatedAt: now)
+    }
+
+    /// "Session (5h)" → "Session", "Weekly (all)" → "Weekly", "Opus (7d)" → "Opus",
+    /// "Weekly (Fable)" → "Fable": the widget's labels sit under 36pt rings.
+    static func widgetLabel(_ label: String) -> String {
+        guard let open = label.firstIndex(of: "("), let close = label.lastIndex(of: ")"), open < close else {
+            return label
+        }
+        let head = label[..<open].trimmingCharacters(in: .whitespaces)
+        let detail = label[label.index(after: open)..<close].trimmingCharacters(in: .whitespaces)
+        if head == "Weekly" && detail != "all" && !detail.isEmpty { return detail }
+        return head.isEmpty ? label : head
     }
 
     // MARK: - Launch at Login

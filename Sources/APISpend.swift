@@ -75,7 +75,9 @@ enum APISpend {
         /// 404 from the analytics endpoint: the organization can't use the Admin
         /// API at all — in practice an individual account that hasn't been
         /// converted to a team organization.
-        case adminAPIUnavailable
+        /// The server message is kept so a 404 from another cause (an endpoint
+        /// moved while in beta) isn't mistaken for the account-type problem.
+        case adminAPIUnavailable(String)
         case http(Int, String)
         case decoding(String)
         case transport(String)
@@ -86,7 +88,7 @@ enum APISpend {
             case .invalidKeyFormat: return "That isn't an Admin API key — those start with \(APISpend.adminKeyPrefix). Regular API keys (sk-ant-api…) and OAuth tokens (sk-ant-oat…) won't work here."
             case .unauthorized(let msg): return "Admin key rejected (\(msg)). It may have been revoked or expired — create a new one."
             case .forbidden(let msg): return "This key has no admin rights (\(msg)). Only Admin keys created by an organization admin can read spend."
-            case .adminAPIUnavailable: return "Your organization can't use the Admin API yet. Individual Console accounts have to be converted to a team organization first."
+            case .adminAPIUnavailable(let msg): return "Your organization can't use the Admin API yet (HTTP 404: \(msg)). Individual Console accounts have to be converted to a team organization first."
             case .http(let code, let msg): return "HTTP \(code): \(msg)"
             case .decoding(let msg): return "Unexpected response: \(msg)"
             case .transport(let msg): return msg
@@ -156,6 +158,13 @@ enum APISpend {
             URLQueryItem(name: "order", value: "asc"),
             URLQueryItem(name: "limit", value: String(pageLimit)),
         ] + (page.map { [URLQueryItem(name: "page", value: $0)] } ?? [])
+    }
+
+    /// Unbucketed queries round both bounds down to the hour, so during the first
+    /// hour of the UTC day the "today" range collapses to zero length. There is
+    /// nothing to report yet, so the request is skipped instead of risking an error.
+    static func hasClosedHourToday(now: Date) -> Bool {
+        now.timeIntervalSince(startOfUTCDay(now)) >= 3600
     }
 
     /// Today so far, unbucketed (rounds down to the hour).
@@ -260,7 +269,7 @@ enum APISpend {
         case 200..<300: return nil
         case 401: return .unauthorized(errorMessage(from: data))
         case 403: return .forbidden(errorMessage(from: data))
-        case 404: return .adminAPIUnavailable
+        case 404: return .adminAPIUnavailable(errorMessage(from: data))
         default: return .http(status, errorMessage(from: data))
         }
     }
@@ -458,7 +467,10 @@ final class APISpendManager: ObservableObject {
     private static func fetchSummary(adminKey: String, now: Date) -> Result<APISpend.Summary, APISpend.FetchError> {
         let costPath = "/v1/organizations/analytics/cost"
         let daily = fetchAllCostPages(path: costPath, adminKey: adminKey) { APISpend.dailyCostQuery(now: now, page: $0) }
-        let today = fetchAllCostPages(path: costPath, adminKey: adminKey) { APISpend.todayCostQuery(now: now, page: $0) }
+        let today: Result<(rows: [APISpend.CostRow], refreshedAt: Date?), APISpend.FetchError> =
+            APISpend.hasClosedHourToday(now: now)
+                ? fetchAllCostPages(path: costPath, adminKey: adminKey) { APISpend.todayCostQuery(now: now, page: $0) }
+                : .success((rows: [], refreshedAt: nil))
 
         // Key names are cosmetic: fall back to ID suffixes if listing keys fails.
         let keys: [APISpend.APIKeyInfo]

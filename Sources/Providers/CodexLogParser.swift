@@ -34,6 +34,14 @@ enum CodexLogParser {
         let cwd: String?
         let info: Info?
         let usage: Usage?
+        let message: String?
+        let role: String?
+        let content: [ContentItem]?
+    }
+
+    private struct ContentItem: Decodable {
+        let type: String?
+        let text: String?
     }
 
     private struct Info: Decodable {
@@ -87,10 +95,11 @@ enum CodexLogParser {
     // MARK: - Parsing
 
     /// Parse one rollout file's text. Pure: no I/O.
-    static func events(in text: String) -> [UsageEvent] {
+    static func events(in text: String, sessionID: String = "codex") -> [UsageEvent] {
         let decoder = JSONDecoder()
         var model = "unknown"
         var project: String?
+        var topic: String?
         var previousTotal = Usage.zero
         var events: [UsageEvent] = []
         var records: [UsageEvent] = []
@@ -99,6 +108,8 @@ enum CodexLogParser {
             UsageEvent(timestamp: timestamp,
                        model: model,
                        project: project.map { URL(fileURLWithPath: $0).lastPathComponent },
+                       sessionID: sessionID,
+                       topic: topic,
                        inputTokens: usage.inputTokens,
                        cachedInputTokens: usage.cachedInputTokens,
                        outputTokens: usage.outputTokens)
@@ -108,6 +119,7 @@ enum CodexLogParser {
             // Cheap prefilter: only two line kinds matter.
             guard rawLine.contains("\"token_count\"") || rawLine.contains("\"turn_context\"")
                     || rawLine.contains("\"session_meta\"") || rawLine.contains("\"token_usage_record\"")
+                    || (topic == nil && (rawLine.contains("\"user_message\"") || rawLine.contains("\"role\":\"user\"")))
             else { return }
             guard let data = rawLine.data(using: .utf8),
                   let line = try? decoder.decode(Line.self, from: data) else { return }
@@ -116,6 +128,13 @@ enum CodexLogParser {
             case "session_meta", "turn_context":
                 if let m = line.payload?.model { model = m }
                 if let cwd = line.payload?.cwd { project = cwd }
+            case "event_msg" where line.payload?.type == "user_message":
+                if topic == nil { topic = TopicText.clean(line.payload?.message) }
+            case "response_item" where line.payload?.type == "message" && line.payload?.role == "user":
+                // Newer CLIs log the prompt only here, after injected context blocks.
+                if topic == nil {
+                    topic = line.payload?.content?.lazy.compactMap { TopicText.clean($0.text) }.first
+                }
             case "event_msg" where line.payload?.type == "token_count":
                 guard let info = line.payload?.info,
                       let timestamp = line.timestamp.flatMap(ProviderDates.parse) else { return }
@@ -161,7 +180,8 @@ enum CodexLogParser {
         return files.flatMap { url -> [UsageEvent] in
             do {
                 let text = try String(contentsOf: url, encoding: .utf8)
-                return events(in: text).filter { $0.timestamp >= date }
+                return events(in: text, sessionID: url.deletingPathExtension().lastPathComponent)
+                    .filter { $0.timestamp >= date }
             } catch {
                 Log.warn("Could not read Codex log \(url.lastPathComponent): \(error.localizedDescription)")
                 return []

@@ -122,6 +122,10 @@ struct UsageEvent {
     let timestamp: Date
     let model: String
     let project: String?
+    /// Conversation this call belongs to (the log file's name), for session grouping.
+    let sessionID: String
+    /// First user prompt of the conversation, when the log records one.
+    let topic: String?
     let inputTokens: Int
     let cachedInputTokens: Int
     let outputTokens: Int
@@ -150,14 +154,12 @@ struct LocalUsageSummary {
 
     var isEmpty: Bool { monthTokens == 0 }
 
-    /// Aggregate events: today's and the whole window's totals plus a per-model
-    /// breakdown, costliest first. `price` turns one event into dollars.
-    static func summarize(_ events: [UsageEvent],
+    /// Aggregate priced events: today's and the whole window's totals plus a
+    /// per-model breakdown, costliest first.
+    static func summarize(_ priced: [PricedUsageEvent],
                           now: Date = Date(),
-                          calendar: Calendar = .current,
-                          price: (UsageEvent) -> Double) -> LocalUsageSummary {
+                          calendar: Calendar = .current) -> LocalUsageSummary {
         let todayStart = calendar.startOfDay(for: now)
-        let priced = events.map { (event: $0, cost: price($0)) }
         let today = priced.filter { $0.event.timestamp >= todayStart }
         let byModel = Dictionary(grouping: priced, by: { $0.event.model })
             .map { model, rows in
@@ -172,7 +174,7 @@ struct LocalUsageSummary {
             monthCost: priced.map(\.cost).reduce(0, +),
             monthTokens: priced.map(\.event.totalTokens).reduce(0, +),
             byModel: byModel,
-            lastActivity: events.map(\.timestamp).max()
+            lastActivity: priced.map(\.event.timestamp).max()
         )
     }
 }

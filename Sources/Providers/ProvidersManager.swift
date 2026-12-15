@@ -11,6 +11,11 @@ import Combine
 struct ProviderState {
     var snapshot: ProviderSnapshot?
     var localUsage: LocalUsageSummary = .empty
+    /// The last 30 days of priced calls from the CLI logs, newest last; the
+    /// Timeline tab slices days out of it without rescanning files.
+    var events: [PricedUsageEvent] = []
+    /// Analytics derived from `events`, cached so views don't recompute it.
+    var analytics: ProviderAnalytics = .empty
     var error: ProviderError?
     var isLoading = false
     var isConfigured = false
@@ -96,9 +101,14 @@ final class ProvidersManager: ObservableObject {
         tasks[id] = Task.detached(priority: .utility) { [weak self] in
             let configured = provider.isConfigured()
             let since = Calendar.current.date(byAdding: .day, value: -Self.localWindowDays, to: Date()) ?? Date()
-            let local = configured
-                ? LocalUsageSummary.summarize(provider.usageEvents(since: since), price: provider.cost(of:))
-                : .empty
+            let events = configured
+                ? provider.usageEvents(since: since)
+                    .map { PricedUsageEvent(event: $0, cost: provider.cost(of: $0)) }
+                    .sorted { $0.event.timestamp < $1.event.timestamp }
+                : []
+            let local = LocalData(events: events,
+                                  summary: LocalUsageSummary.summarize(events),
+                                  analytics: ProviderAnalytics.make(from: events))
             let result: Result<ProviderSnapshot, ProviderError> = configured
                 ? await provider.fetchSnapshot()
                 : .failure(.notInstalled)
@@ -108,7 +118,7 @@ final class ProvidersManager: ObservableObject {
 
     @MainActor
     private func apply(_ result: Result<ProviderSnapshot, ProviderError>,
-                       local: LocalUsageSummary,
+                       local: LocalData,
                        configured: Bool,
                        for id: ProviderID) {
         tasks[id] = nil
@@ -116,7 +126,9 @@ final class ProvidersManager: ObservableObject {
         update(id) { state in
             state.isLoading = false
             state.isConfigured = configured
-            state.localUsage = local
+            state.localUsage = local.summary
+            state.events = local.events
+            state.analytics = local.analytics
             switch result {
             case .success(let snapshot):
                 state.snapshot = snapshot
@@ -138,6 +150,13 @@ final class ProvidersManager: ObservableObject {
         case .failure(let error):
             Log.warn("\(id.displayName): \(error.message)")
         }
+    }
+
+    /// Everything read from the CLI logs in one refresh.
+    private struct LocalData {
+        let events: [PricedUsageEvent]
+        let summary: LocalUsageSummary
+        let analytics: ProviderAnalytics
     }
 
     private func update(_ id: ProviderID, _ change: (inout ProviderState) -> Void) {

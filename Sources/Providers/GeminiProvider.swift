@@ -202,6 +202,20 @@ enum GeminiLogParser {
         let timestamp: String?
         let model: String?
         let tokens: Tokens?
+        let content: String?
+
+        enum CodingKeys: String, CodingKey { case id, type, timestamp, model, tokens, content }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decodeIfPresent(String.self, forKey: .id)
+            type = try c.decodeIfPresent(String.self, forKey: .type)
+            timestamp = try c.decodeIfPresent(String.self, forKey: .timestamp)
+            model = try c.decodeIfPresent(String.self, forKey: .model)
+            tokens = try? c.decodeIfPresent(Tokens.self, forKey: .tokens)
+            // User content is a string in most versions, a parts array in some.
+            content = try? c.decodeIfPresent(String.self, forKey: .content)
+        }
     }
 
     struct Tokens: Decodable {
@@ -216,13 +230,14 @@ enum GeminiLogParser {
     }
 
     /// Events of one chat file's text. Pure: no I/O.
-    static func events(inText text: String, isJSONL: Bool, project: String?) -> [UsageEvent] {
+    static func events(inText text: String, isJSONL: Bool, project: String?,
+                       sessionID: String = "gemini") -> [UsageEvent] {
         let decoder = JSONDecoder()
         let messages: [Message]
         if isJSONL {
             var lines: [Message] = []
             text.enumerateLines { line, _ in
-                guard line.contains("\"tokens\""),
+                guard line.contains("\"tokens\"") || line.contains("\"user\""),
                       let data = line.data(using: .utf8),
                       let message = try? decoder.decode(Message.self, from: data) else { return }
                 lines.append(message)
@@ -235,9 +250,9 @@ enum GeminiLogParser {
         let latestByID = messages.enumerated().reduce(into: [String: (Int, Message)]()) { acc, item in
             acc[item.element.id ?? "#\(item.offset)"] = (item.offset, item.element)
         }
-        return latestByID.values
-            .sorted { $0.0 < $1.0 }
-            .map(\.1)
+        let ordered = latestByID.values.sorted { $0.0 < $1.0 }.map(\.1)
+        let topic = ordered.first { $0.type == "user" }.flatMap { TopicText.clean($0.content) }
+        return ordered
             .compactMap { message in
                 guard message.type == "gemini",
                       let tokens = message.tokens,
@@ -247,6 +262,8 @@ enum GeminiLogParser {
                 return UsageEvent(timestamp: timestamp,
                                   model: message.model ?? "gemini",
                                   project: project,
+                                  sessionID: sessionID,
+                                  topic: topic,
                                   inputTokens: tokens.input ?? 0,
                                   cachedInputTokens: tokens.cached ?? 0,
                                   outputTokens: output)
@@ -269,7 +286,8 @@ enum GeminiLogParser {
                 do {
                     let text = try String(contentsOf: url, encoding: .utf8)
                     return events(inText: text, isJSONL: url.pathExtension == "jsonl",
-                                  project: projectDir.lastPathComponent)
+                                  project: projectDir.lastPathComponent,
+                                  sessionID: url.deletingPathExtension().lastPathComponent)
                         .filter { $0.timestamp >= date }
                 } catch {
                     Log.warn("Could not read Gemini chat \(url.lastPathComponent): \(error.localizedDescription)")

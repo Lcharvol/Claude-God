@@ -66,8 +66,8 @@ struct MenuBarView: View {
             SettingsView(manager: manager)
         } else {
             switch manager.selectedTab {
-            case .analytics: AnalyticsView(manager: manager)
-            case .timeline: DayTimelineView(manager: manager)
+            case .analytics: providerScoped { AnalyticsView(manager: manager) }
+            case .timeline: providerScoped { DayTimelineView(manager: manager) }
             case .roi: ROIView(manager: manager)
             case .api:
                 APISpendTabView(spend: manager.apiSpendManager) {
@@ -79,15 +79,23 @@ struct MenuBarView: View {
         }
     }
 
-    /// Usage tab: a provider picker once several subscriptions are active, then
-    /// that provider's screen. Claude keeps its own richer view.
-    @ViewBuilder
-    private var usageContent: some View {
+    /// A tab that follows the selected provider, with the picker on top once
+    /// several subscriptions are active. The selection is shared across tabs.
+    private func providerScoped<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         let providers = manager.usageProviders
-        VStack(spacing: 12) {
+        return VStack(spacing: 12) {
             if providers.count > 1 {
                 ProviderPicker(providers: providers, selection: $manager.selectedProvider)
             }
+            content()
+        }
+    }
+
+    /// Usage tab: the selected provider's screen. Claude keeps its own richer view.
+    @ViewBuilder
+    private var usageContent: some View {
+        let providers = manager.usageProviders
+        providerScoped {
             if manager.selectedProvider == .anthropic || !providers.contains(manager.selectedProvider) {
                 claudeUsageContent
             } else {
@@ -151,10 +159,10 @@ struct MenuBarView: View {
         return NavItem.forTab(manager.selectedTab).label
     }
 
-    /// Plan of the provider on screen: the other providers' plans only show on
-    /// their own Usage page, everywhere else it's Claude's subscription.
+    /// Plan of the provider on screen: the other providers' plans show on the
+    /// tabs that follow the provider picker, everywhere else it's Claude's.
     private var headerPlan: String? {
-        let isOtherProvider = !manager.showSettings && manager.selectedTab == .usage
+        let isOtherProvider = !manager.showSettings && Self.isMultiProvider(manager.selectedTab)
             && manager.selectedProvider != .anthropic
         return isOtherProvider
             ? manager.providers.state(for: manager.selectedProvider).snapshot?.plan
@@ -217,6 +225,10 @@ struct MenuBarView: View {
         }
     }
 
+    static func isMultiProvider(_ tab: UsageManager.Tab) -> Bool {
+        [.usage, .analytics, .timeline].contains(tab)
+    }
+
     private var sidebar: some View {
         VStack(spacing: 6) {
             // Logo
@@ -233,8 +245,8 @@ struct MenuBarView: View {
                 .padding(.bottom, 8)
 
             if manager.hasAnyProvider {
-                // Usage covers every provider; the other tabs read Claude Code data.
-                ForEach(NavItem.all.filter { $0.tab == .usage || manager.isAuthenticated }) { item in
+                // Usage, Analytics and Timeline cover every provider; the rest read Claude Code data.
+                ForEach(NavItem.all.filter { Self.isMultiProvider($0.tab) || manager.isAuthenticated }) { item in
                     SidebarButton(
                         icon: item.icon,
                         label: "\(item.label) (⌘\(String(item.shortcut.character)))",
@@ -281,7 +293,7 @@ struct MenuBarView: View {
         manager.selectedTab = tab
         switch tab {
         case .timeline:
-            if manager.timelineSessions.isEmpty { manager.refreshTimeline() }
+            if manager.displayedTimelineSessions.isEmpty { manager.refreshTimeline() }
         case .roi:
             if manager.roiStats.totalAssistedCommits == 0 && !manager.isLoadingROI { manager.refreshROI() }
         case .api:

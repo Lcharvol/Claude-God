@@ -419,8 +419,35 @@ class UsageManager: ObservableObject {
 
     let providers = ProvidersManager()
 
-    /// Provider shown in the Usage tab.
-    @Published var selectedProvider: ProviderID = .anthropic
+    /// Provider shown in the Usage, Analytics and Timeline tabs.
+    @Published var selectedProvider: ProviderID = .anthropic {
+        didSet {
+            guard selectedProvider != oldValue, selectedTab == .timeline else { return }
+            refreshTimeline()
+        }
+    }
+
+    /// Whether the data tabs show Claude Code (true) or another provider's CLI logs.
+    var isShowingClaude: Bool { selectedProvider == .anthropic }
+
+    private var selectedProviderAnalytics: ProviderAnalytics {
+        providers.state(for: selectedProvider).analytics
+    }
+
+    // What Analytics renders for the selected provider. Claude's come from the
+    // JSONL scan; the others are precomputed by ProvidersManager on refresh.
+    var displayedTodayStats: UsageStats { isShowingClaude ? todayStats : selectedProviderAnalytics.today }
+    var displayedWeekStats: UsageStats { isShowingClaude ? weekStats : selectedProviderAnalytics.week }
+    var displayedMonthStats: UsageStats { isShowingClaude ? monthStats : selectedProviderAnalytics.month }
+    var displayedSessionHistory: [SessionInfo] {
+        isShowingClaude ? sessionHistory : selectedProviderAnalytics.recentSessions
+    }
+
+    /// The selected provider's sessions on `timelineDate`.
+    @Published private(set) var providerTimelineSessions: [TimelineSession] = []
+    var displayedTimelineSessions: [TimelineSession] {
+        isShowingClaude ? timelineSessions : providerTimelineSessions
+    }
 
     /// Providers with something to show, in display order: Claude when signed in,
     /// then each other provider whose CLI is set up.
@@ -994,6 +1021,10 @@ class UsageManager: ObservableObject {
                    let first = self.usageProviders.first {
                     self.selectedProvider = first
                 }
+                // Fresh logs for the provider on screen: rebuild its timeline day.
+                if !self.isShowingClaude && self.selectedTab == .timeline {
+                    self.refreshTimeline()
+                }
             }.store(in: &cancellables)
 
         // The account context must be in place before the first credential load,
@@ -1124,6 +1155,22 @@ class UsageManager: ObservableObject {
         isLoadingTimeline = true
         timelineWorkItem?.cancel()
         let date = timelineDate
+        guard isShowingClaude else {
+            // Other providers: slice the day out of the events already in memory.
+            let provider = selectedProvider
+            let events = providers.state(for: provider).events
+            let workItem = DispatchWorkItem { [weak self] in
+                let sessions = ProviderStatsBuilder.timeline(events, day: date)
+                DispatchQueue.main.async {
+                    guard self?.selectedProvider == provider, self?.timelineDate == date else { return }
+                    self?.providerTimelineSessions = sessions
+                    self?.isLoadingTimeline = false
+                }
+            }
+            timelineWorkItem = workItem
+            DispatchQueue.global(qos: .userInitiated).async(execute: workItem)
+            return
+        }
         let scannedAccount = ActiveAccount.configDir
         let workItem = DispatchWorkItem { [weak self] in
             let sessions = SessionAnalyzer.timelineSessions(for: date)

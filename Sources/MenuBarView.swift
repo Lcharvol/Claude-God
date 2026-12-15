@@ -1,51 +1,8 @@
 // MenuBarView.swift
-// shadcn-inspired UI — flat, minimal, bordered, muted palette
+// Popover shell: icon rail on the left, one screen per tab on the right.
 
 import SwiftUI
 import AppKit
-
-// MARK: - Design tokens
-
-/// Multiplier applied to every font size in the popover (see `TextScale`).
-struct TextScaleKey: EnvironmentKey {
-    static let defaultValue: Double = 1.0
-}
-
-extension EnvironmentValues {
-    var textScale: Double {
-        get { self[TextScaleKey.self] }
-        set { self[TextScaleKey.self] = newValue }
-    }
-}
-
-struct ScaledFont: ViewModifier {
-    @Environment(\.textScale) private var scale
-    let size: CGFloat
-    let weight: Font.Weight
-    let design: Font.Design
-
-    func body(content: Content) -> some View {
-        content.font(.system(size: size * scale, weight: weight, design: design))
-    }
-}
-
-extension View {
-    /// `.font(.system(size:weight:design:))` scaled by the user's text-size preference.
-    /// Every popover font goes through this so one setting resizes the whole UI.
-    func shFont(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
-        modifier(ScaledFont(size: size, weight: weight, design: design))
-    }
-}
-
-private enum Theme {
-    static let radius: CGFloat = 8
-    static let border = Color.primary.opacity(0.08)
-    static let borderHover = Color.primary.opacity(0.15)
-    static let muted = Color.primary.opacity(0.04)
-    static let mutedHover = Color.primary.opacity(0.08)
-    static let accent = Color(red: 0.56, green: 0.39, blue: 0.98)  // indigo-ish
-    static let accentMuted = Color(red: 0.56, green: 0.39, blue: 0.98).opacity(0.1)
-}
 
 // MARK: - Main view
 
@@ -58,86 +15,39 @@ struct MenuBarView: View {
     @AppStorage(UDKey.dailyRange) private var dailyRange: Int = 7
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            header
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: Theme.sidebarWidth)
+                .frame(maxHeight: .infinity)
+                .background(Theme.railFill)
 
-            SHDivider()
+            Rectangle()
+                .fill(Theme.border)
+                .frame(width: 1)
 
-            // Tabs
-            if manager.isAuthenticated && !manager.showSettings {
-                tabBar
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                SHDivider()
-            }
+            VStack(spacing: 0) {
+                header
+                    .padding(.horizontal, Theme.contentPadding)
+                    .padding(.top, 12)
+                    .padding(.bottom, 6)
 
-            // Update
-            if manager.updateAvailable {
-                updateBanner
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-            }
-
-            // Content
-            ScrollView(.vertical, showsIndicators: false) {
-                Group {
-                    if !manager.isAuthenticated || manager.showSettings {
-                        settingsView
-                    } else if manager.selectedTab == .analytics {
-                        statsView
-                    } else if manager.selectedTab == .timeline {
-                        timelineView
-                    } else if manager.selectedTab == .roi {
-                        roiView
-                    } else if manager.selectedTab == .api {
-                        APISpendTabView(spend: manager.apiSpendManager) {
-                            manager.showSettings = true
-                        }
-                    } else if manager.selectedTab == .extensions {
-                        extensionsView
-                    } else if manager.isLoading && manager.lastRefresh == nil {
-                        loadingView
-                    // hasUsageData intentionally checks `extraUsage != nil` and not
-                    // `extraUsageQuota != nil`: the latter also requires isEnabled + a
-                    // non-nil utilization, but the Extra Usage card still has something
-                    // useful to show (an On/Off badge, spend to date) when those are
-                    // absent. Narrowing this would send extra-usage-only accounts back
-                    // to the empty state.
-                    } else if manager.hasUsageData {
-                        // Errors sit above existing data rather than replacing it.
-                        VStack(spacing: 12) {
-                            if let error = manager.errorMessage {
-                                errorView(error)
-                            }
-                            if manager.compactMode {
-                                compactUsageView
-                            } else {
-                                usageView
-                            }
-                        }
-                    } else if let error = manager.errorMessage {
-                        errorView(error)
-                    } else {
-                        emptyView
-                    }
+                if manager.updateAvailable {
+                    updateBanner
+                        .padding(.horizontal, Theme.contentPadding)
+                        .padding(.top, 4)
+                        .padding(.bottom, 4)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    content
+                        .padding(.horizontal, Theme.contentPadding)
+                        .padding(.top, 6)
+                        .padding(.bottom, 12)
+                }
+                .frame(minHeight: 0, maxHeight: .infinity)
+
+                ResizeHandle(height: $manager.windowHeight, minHeight: 400, maxHeight: 1400)
             }
-            .frame(minHeight: 0, maxHeight: .infinity)
-
-            ResizeHandle(height: $manager.windowHeight, minHeight: 400, maxHeight: 1400)
-
-            SHDivider()
-
-            // Footer
-            bottomBar
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
         }
         // Width grows with the text scale so larger type doesn't wrap or truncate.
         // It never shrinks below the base width: Settings holds fixed-width controls
@@ -155,12 +65,61 @@ struct MenuBarView: View {
         }
     }
 
+    @ViewBuilder
+    private var content: some View {
+        if !manager.isAuthenticated || manager.showSettings {
+            settingsView
+        } else {
+            switch manager.selectedTab {
+            case .analytics: statsView
+            case .timeline: timelineView
+            case .roi: roiView
+            case .api:
+                APISpendTabView(spend: manager.apiSpendManager) {
+                    manager.showSettings = true
+                }
+            case .extensions: extensionsView
+            case .usage: usageContent
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var usageContent: some View {
+        if manager.isLoading && manager.lastRefresh == nil {
+            loadingView
+        // hasUsageData intentionally checks `extraUsage != nil` and not
+        // `extraUsageQuota != nil`: the latter also requires isEnabled + a
+        // non-nil utilization, but the Extra Usage card still has something
+        // useful to show (an On/Off badge, spend to date) when those are
+        // absent. Narrowing this would send extra-usage-only accounts back
+        // to the empty state.
+        } else if manager.hasUsageData {
+            // Errors sit above existing data rather than replacing it.
+            VStack(spacing: 12) {
+                if let error = manager.errorMessage {
+                    errorView(error)
+                }
+                if manager.compactMode {
+                    compactUsageView
+                } else {
+                    UsageHeroView(manager: manager)
+                }
+            }
+        } else if let error = manager.errorMessage {
+            errorView(error)
+        } else {
+            emptyView
+        }
+    }
+
     /// Popover width in points — grows with the text scale so bigger type doesn't wrap,
     /// and drives both the SwiftUI frame and the underlying `NSPanel` resize
     /// (`WindowTopAnchor`) so the two never disagree.
     private var popoverWidth: CGFloat {
-        let base: CGFloat = (manager.compactMode && !manager.showSettings && manager.selectedTab == .usage) ? 300 : 400
-        return base * max(manager.textScale.rawValue, 1.0)
+        let isCompactUsage = manager.compactMode && !manager.showSettings && manager.selectedTab == .usage
+        let content: CGFloat = isCompactUsage ? 300 : 400
+        return Theme.sidebarWidth + 1 + content * max(manager.textScale.rawValue, 1.0)
     }
 
     // MARK: - Integrations (JSON export + Claude Code statusline)
@@ -272,105 +231,142 @@ struct MenuBarView: View {
 
     // MARK: - Header
 
-    private var header: some View {
-        HStack(spacing: 8) {
-            // Logo
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Theme.accent)
-                .frame(width: 26, height: 26)
-                .overlay(
-                    Text("C")
-                        .shFont(13, weight: .heavy)
-                        .foregroundColor(.white)
-                )
+    private var sectionTitle: String {
+        if !manager.isAuthenticated { return "Welcome" }
+        if manager.showSettings { return "Settings" }
+        return NavItem.forTab(manager.selectedTab).label
+    }
 
-            VStack(alignment: .leading, spacing: 0) {
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(sectionTitle)
+                    .shFont(15, weight: .semibold)
                 HStack(spacing: 5) {
-                    Text("Claude God")
-                        .shFont(13, weight: .semibold)
+                    if !manager.subscriptionType.isEmpty {
+                        Text(manager.subscriptionType.capitalized)
+                            .shFont(11, weight: .medium)
+                            .foregroundColor(.secondary)
+                    }
                     if manager.isSessionActive {
                         Circle()
                             .fill(.green)
                             .frame(width: 6, height: 6)
-                            .overlay(
-                                Circle()
-                                    .fill(.green.opacity(0.4))
-                                    .frame(width: 10, height: 10)
-                            )
-                            .help("Claude Code is active")
+                        Text("Claude Code active")
+                            .shFont(11)
+                            .foregroundColor(.secondary)
                     }
-                }
-                if !manager.subscriptionType.isEmpty {
-                    Text(manager.subscriptionType.capitalized)
-                        .shFont(11, weight: .medium)
-                        .foregroundColor(.secondary)
                 }
             }
 
             Spacer()
 
-            if let lastRefresh = manager.lastRefresh, !manager.showSettings && manager.selectedTab == .usage {
-                Text(lastRefresh.formatted(date: .omitted, time: .shortened))
-                    .shFont(11, weight: .medium, design: .monospaced)
+            if let lastRefresh = manager.lastRefresh, !manager.showSettings {
+                Text("Updated \(lastRefresh.formatted(date: .omitted, time: .shortened))")
+                    .shFont(10, design: .monospaced)
                     .foregroundColor(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Theme.muted)
-                    )
-            }
-
-            SHIconButton(icon: manager.showSettings ? "xmark" : "gearshape") {
-                manager.showSettings.toggle()
-                if manager.showSettings { manager.selectedTab = .usage }
             }
         }
     }
 
-    // MARK: - Tabs
+    // MARK: - Sidebar
 
-    private var tabBar: some View {
-        HStack(spacing: 1) {
-            SHTab(label: "Usage", isActive: manager.selectedTab == .usage) {
-                manager.selectedTab = .usage
-            }
-            .keyboardShortcut("1", modifiers: .command)
-            SHTab(label: "Analytics", isActive: manager.selectedTab == .analytics) {
-                manager.selectedTab = .analytics
-            }
-            .keyboardShortcut("2", modifiers: .command)
-            SHTab(label: "Timeline", isActive: manager.selectedTab == .timeline) {
-                manager.selectedTab = .timeline
-                if manager.timelineSessions.isEmpty {
-                    manager.refreshTimeline()
-                }
-            }
-            .keyboardShortcut("3", modifiers: .command)
-            SHTab(label: "ROI", isActive: manager.selectedTab == .roi) {
-                manager.selectedTab = .roi
-                if manager.roiStats.totalAssistedCommits == 0 && !manager.isLoadingROI {
-                    manager.refreshROI()
-                }
-            }
-            .keyboardShortcut("4", modifiers: .command)
-            SHTab(label: "API", isActive: manager.selectedTab == .api) {
-                manager.selectedTab = .api
-                manager.apiSpendManager.refreshIfStale()
-            }
-            .keyboardShortcut("5", modifiers: .command)
-            SHTab(label: "Extensions", isActive: manager.selectedTab == .extensions) {
-                manager.selectedTab = .extensions
-                manager.memoryManager.refresh()
-                manager.pluginManager.refresh()
-            }
-            .keyboardShortcut("6", modifiers: .command)
+    /// One entry of the navigation rail. Pure data: label, icon, shortcut.
+    struct NavItem: Identifiable {
+        let tab: UsageManager.Tab
+        let label: String
+        let icon: String
+        let shortcut: KeyEquivalent
+        var id: Int { tab.rawValue }
+
+        static let all: [NavItem] = [
+            NavItem(tab: .usage, label: "Usage", icon: "gauge.with.dots.needle.67percent", shortcut: "1"),
+            NavItem(tab: .analytics, label: "Analytics", icon: "chart.bar.xaxis", shortcut: "2"),
+            NavItem(tab: .timeline, label: "Timeline", icon: "calendar.day.timeline.left", shortcut: "3"),
+            NavItem(tab: .roi, label: "ROI", icon: "chart.line.uptrend.xyaxis", shortcut: "4"),
+            NavItem(tab: .api, label: "API spend", icon: "key.horizontal", shortcut: "5"),
+            NavItem(tab: .extensions, label: "Extensions", icon: "puzzlepiece.extension", shortcut: "6"),
+        ]
+
+        static func forTab(_ tab: UsageManager.Tab) -> NavItem {
+            all.first { $0.tab == tab } ?? all[0]
         }
-        .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Theme.muted)
-        )
+    }
+
+    private var sidebar: some View {
+        VStack(spacing: 6) {
+            // Logo
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Theme.accent)
+                .frame(width: 28, height: 28)
+                .overlay(
+                    Text("C")
+                        .shFont(14, weight: .heavy)
+                        .foregroundColor(.white)
+                )
+                .help("Claude God v\(UpdateChecker.currentVersion)")
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+
+            if manager.isAuthenticated {
+                ForEach(NavItem.all) { item in
+                    SidebarButton(
+                        icon: item.icon,
+                        label: "\(item.label) (⌘\(String(item.shortcut.character)))",
+                        isActive: !manager.showSettings && manager.selectedTab == item.tab
+                    ) {
+                        select(item.tab)
+                    }
+                    .keyboardShortcut(item.shortcut, modifiers: .command)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            if manager.isAuthenticated {
+                SidebarButton(
+                    icon: "arrow.clockwise",
+                    label: manager.isLoading ? "Refreshing…" : "Refresh (⌘R)"
+                ) {
+                    manager.refresh()
+                }
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(manager.isLoading)
+                .opacity(manager.isLoading ? 0.4 : 1)
+            }
+
+            SidebarButton(
+                icon: "gearshape",
+                label: "Settings",
+                isActive: manager.showSettings
+            ) {
+                manager.showSettings.toggle()
+            }
+
+            SidebarButton(icon: "power", label: "Quit Claude God") {
+                NSApplication.shared.terminate(nil)
+            }
+            .padding(.bottom, 10)
+        }
+    }
+
+    /// Switch tab, closing Settings, and kick off whatever that tab lazily loads.
+    private func select(_ tab: UsageManager.Tab) {
+        manager.showSettings = false
+        manager.selectedTab = tab
+        switch tab {
+        case .timeline:
+            if manager.timelineSessions.isEmpty { manager.refreshTimeline() }
+        case .roi:
+            if manager.roiStats.totalAssistedCommits == 0 && !manager.isLoadingROI { manager.refreshROI() }
+        case .api:
+            manager.apiSpendManager.refreshIfStale()
+        case .extensions:
+            manager.memoryManager.refresh()
+            manager.pluginManager.refresh()
+        case .usage, .analytics:
+            break
+        }
     }
 
     // MARK: - Update banner
@@ -855,274 +851,6 @@ struct MenuBarView: View {
                     }
                 }
             }
-        }
-    }
-
-    // MARK: - Usage
-
-    private var usageView: some View {
-        VStack(spacing: 8) {
-            ForEach(manager.quotas) { quota in
-                SHCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            HStack(spacing: 5) {
-                                Image(systemName: quota.icon)
-                                    .shFont(11, weight: .medium)
-                                    .foregroundColor(.secondary)
-                                Text(quota.label)
-                                    .shFont(12, weight: .medium)
-                            }
-                            Spacer()
-                            Text(formatUtilization(quota.utilization))
-                                .shFont(13, weight: .bold, design: .monospaced)
-                                .foregroundColor(quota.level.color)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(quota.label), \(Int(quota.utilization)) percent used")
-
-                        // Progress bar
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Theme.muted)
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(quota.level.color)
-                                    .frame(width: max(0, geo.size.width * CGFloat(min(quota.utilization, 100) / 100)))
-                                    .animation(.easeOut(duration: 0.6), value: quota.utilization)
-                            }
-                        }
-                        .frame(height: 6)
-                        .accessibilityHidden(true)
-
-                        if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
-                            Text("Resets \(relativeResetTime(resetsAt))")
-                                .shFont(11, weight: .medium, design: .monospaced)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-            }
-
-            // Peak / Off-peak indicator
-            HStack(spacing: 6) {
-                Image(systemName: manager.isPeakHours ? "sun.max.fill" : "moon.stars.fill")
-                    .shFont(11, weight: .medium)
-                    .foregroundColor(manager.isPeakHours ? .orange : .indigo)
-                Text(manager.isPeakHours ? "Peak hours" : "Off-peak")
-                    .shFont(11, weight: .medium)
-                    .foregroundColor(manager.isPeakHours ? .orange : .indigo)
-                Spacer()
-                Text(manager.peakTransitionDescription)
-                    .shFont(11, design: .monospaced)
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                    .strokeBorder((manager.isPeakHours ? Color.orange : Color.indigo).opacity(0.15), lineWidth: 1)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                            .fill((manager.isPeakHours ? Color.orange : Color.indigo).opacity(0.05))
-                    )
-            )
-            .help("Peak hours: \(UsageManager.peakHoursDescription) (US Pacific)")
-
-            // Live session cost
-            if manager.isSessionActive && manager.activeSessionCost > 0 {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(.green)
-                        .frame(width: 6, height: 6)
-                    Text("Active session")
-                        .shFont(11)
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Text("\(manager.activeSessionMessages) msgs")
-                        .shFont(11, design: .monospaced)
-                        .foregroundColor(.secondary)
-                    Text(formatCost(manager.activeSessionCost))
-                        .shFont(12, weight: .semibold, design: .monospaced)
-                        .foregroundColor(.green)
-                        .contentTransition(.numericText())
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                        .strokeBorder(Color.green.opacity(0.15), lineWidth: 1)
-                        .background(
-                            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                                .fill(Color.green.opacity(0.05))
-                        )
-                )
-            }
-
-            // Burn rate prediction
-            if let prediction = manager.burnRatePrediction {
-                HStack(spacing: 6) {
-                    Image(systemName: "gauge.with.needle")
-                        .shFont(11, weight: .medium)
-                        .foregroundColor(.orange)
-                    Text("At this rate, limit in")
-                        .shFont(11)
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Text(prediction)
-                        .shFont(12, weight: .semibold, design: .monospaced)
-                        .foregroundColor(.orange)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                        .strokeBorder(Color.orange.opacity(0.15), lineWidth: 1)
-                        .background(
-                            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                                .fill(Color.orange.opacity(0.05))
-                        )
-                )
-            }
-
-            // Monthly cost forecast
-            if let forecast = manager.monthlyForecast {
-                HStack(spacing: 6) {
-                    Image(systemName: "chart.line.uptrend.xyaxis")
-                        .shFont(11, weight: .medium)
-                        .foregroundColor(.blue)
-                    Text("Projected this month")
-                        .shFont(11)
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Text(formatCost(forecast.projected))
-                        .shFont(12, weight: .semibold, design: .monospaced)
-                        .foregroundColor(.blue)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                        .strokeBorder(Color.blue.opacity(0.15), lineWidth: 1)
-                        .background(
-                            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                                .fill(Color.blue.opacity(0.05))
-                        )
-                )
-            }
-
-            // Model advisor
-            if let tip = manager.modelAdvisorTip {
-                HStack(spacing: 6) {
-                    Image(systemName: "lightbulb.fill")
-                        .shFont(11, weight: .medium)
-                        .foregroundColor(.yellow)
-                    Text(tip)
-                        .shFont(11)
-                        .foregroundColor(.secondary)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                        .strokeBorder(Color.yellow.opacity(0.15), lineWidth: 1)
-                        .background(
-                            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                                .fill(Color.yellow.opacity(0.05))
-                        )
-                )
-            }
-
-            // Extra usage
-            if let extra = manager.extraUsage {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plusminus.circle.fill")
-                            .shFont(11, weight: .medium)
-                            .foregroundColor(extra.isEnabled ? .green : .secondary)
-                        Text("Extra usage")
-                            .shFont(11, weight: .medium)
-                        Spacer()
-                        if let util = extra.utilization {
-                            Text(formatUtilization(util))
-                                .shFont(13, weight: .bold, design: .monospaced)
-                                .foregroundColor(UsageLevel(utilization: util).color)
-                        } else {
-                            SHBadge(text: extra.isEnabled ? "On" : "Off",
-                                    color: extra.isEnabled ? .green : .secondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Extra usage\(extra.utilization.map { ", \(Int($0)) percent used" } ?? "")")
-
-                    if let util = extra.utilization {
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Theme.muted)
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(UsageLevel(utilization: util).color)
-                                    .frame(width: max(0, geo.size.width * CGFloat(util / 100)))
-                                    .animation(.easeOut(duration: 0.6), value: util)
-                            }
-                        }
-                        .frame(height: 6)
-                        .accessibilityHidden(true)
-                    }
-
-                    if let burndown = manager.extraUsageBurndown {
-                        ExtraUsageBurndownChart(summary: burndown)
-                    }
-
-                    HStack {
-                        Text("Spent this month")
-                            .shFont(11)
-                            .foregroundColor(.secondary)
-                        Spacer()
-                        Text(extra.usedFormatted + (extra.currency.map { " \($0)" } ?? ""))
-                            .shFont(11, weight: .semibold, design: .monospaced)
-                    }
-                    HStack {
-                        Text("Monthly limit")
-                            .shFont(11)
-                            .foregroundColor(.secondary)
-                        Spacer()
-                        Text(extra.limitFormatted)
-                            .shFont(11, weight: .semibold, design: .monospaced)
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                        .strokeBorder(Color.green.opacity(0.15), lineWidth: 1)
-                        .background(
-                            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                                .fill(Color.green.opacity(0.04))
-                        )
-                )
-            }
-
-            // Reset timer
-            HStack(spacing: 6) {
-                Image(systemName: "clock")
-                    .shFont(11, weight: .medium)
-                    .foregroundColor(.secondary)
-                Text("Next reset")
-                    .shFont(11)
-                    .foregroundColor(.secondary)
-                Spacer()
-                Text(manager.timeUntilReset)
-                    .shFont(12, weight: .semibold, design: .monospaced)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                    .fill(Theme.muted)
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Next reset \(manager.timeUntilReset)")
         }
     }
 
@@ -2198,28 +1926,6 @@ struct MenuBarView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)
-    }
-
-    // MARK: - Footer
-
-    private var bottomBar: some View {
-        HStack(spacing: 8) {
-            SHButton(label: "Refresh", icon: manager.isLoading ? nil : "arrow.clockwise", style: .ghost, isLoading: manager.isLoading) {
-                manager.refresh()
-            }
-            .disabled(!manager.isAuthenticated || manager.isLoading)
-            .keyboardShortcut("r", modifiers: .command)
-
-            Spacer()
-
-            Text("v\(UpdateChecker.currentVersion)")
-                .shFont(11, weight: .medium, design: .monospaced)
-                .foregroundColor(.secondary.opacity(0.4))
-
-            SHButton(label: "Quit", style: .ghost) {
-                NSApplication.shared.terminate(nil)
-            }
-        }
     }
 
     // MARK: - Extensions tab
@@ -3792,8 +3498,7 @@ struct MenuBarView: View {
     // MARK: - Helpers
 
     private func formatCost(_ cost: Double) -> String {
-        if cost >= 0.01 { return String(format: "$%.2f", cost) }
-        return String(format: "$%.3f", cost)
+        Format.cost(cost)
     }
 
     /// Compact cost formatting for tight layouts (no decimals for large amounts)
@@ -3818,25 +3523,11 @@ struct MenuBarView: View {
     }
 
     private func formatUtilization(_ value: Double) -> String {
-        if value >= 99.5 { return "100%" }
-        if value >= 95 { return String(format: "%.1f%%", value) }
-        return "\(Int(value))%"
+        Format.utilization(value)
     }
 
     private func relativeResetTime(_ date: Date) -> String {
-        let remaining = date.timeIntervalSinceNow
-        guard remaining > 0 else { return "now" }
-        let totalMinutes = Int(remaining) / 60
-        let minutes = totalMinutes % 60
-        let totalHours = totalMinutes / 60
-        let hours = totalHours % 24
-        let days = totalHours / 24
-        if days > 0 {
-            if hours > 0 { return "in \(days)d \(hours)h" }
-            return "in \(days)d"
-        }
-        if hours > 0 { return "in \(hours)h \(minutes)m" }
-        return "in \(minutes)m"
+        Format.relativeReset(date)
     }
 }
 
@@ -3923,232 +3614,6 @@ struct EmbeddedTerminalView: View {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(Color.white.opacity(0.08), lineWidth: 1)
         )
-    }
-}
-
-// ============================================================
-// MARK: - shadcn-style components
-// ============================================================
-
-// MARK: Divider
-
-struct SHDivider: View {
-    var body: some View {
-        Rectangle()
-            .fill(Theme.border)
-            .frame(height: 1)
-    }
-}
-
-// MARK: Card
-
-struct SHCard<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .padding(10)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                    .strokeBorder(Theme.border, lineWidth: 1)
-            )
-    }
-}
-
-// MARK: Label
-
-struct SHLabel: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text)
-            .shFont(11, weight: .semibold)
-            .foregroundColor(.primary.opacity(0.7))
-    }
-}
-
-// MARK: Badge
-
-struct SHBadge: View {
-    let text: String
-    var color: Color = .primary
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(color)
-                .frame(width: 5, height: 5)
-            Text(text)
-                .shFont(11, weight: .medium)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(
-            Capsule()
-                .strokeBorder(Theme.border, lineWidth: 1)
-        )
-    }
-}
-
-// MARK: Tab
-
-struct SHTab: View {
-    let label: String
-    let isActive: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .shFont(11, weight: isActive ? .semibold : .medium)
-                .foregroundColor(isActive ? .primary : .secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(isActive ? Color(nsColor: .controlBackgroundColor) : Color.clear)
-                        .shadow(color: isActive ? Color.black.opacity(0.06) : .clear, radius: 1, y: 1)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-// MARK: Icon Button
-
-struct SHIconButton: View {
-    let icon: String
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .shFont(11, weight: .medium)
-                .foregroundColor(.secondary)
-                .frame(width: 26, height: 26)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isHovered ? Theme.mutedHover : Color.clear)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(isHovered ? Theme.borderHover : Theme.border, lineWidth: 1)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-    }
-}
-
-// MARK: Button
-
-enum SHButtonStyle {
-    case primary, outline, ghost, success
-}
-
-struct SHButton: View {
-    let label: String
-    var icon: String? = nil
-    var style: SHButtonStyle = .primary
-    var isLoading: Bool = false
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if isLoading {
-                    ProgressView()
-                        .controlSize(.mini)
-                        .scaleEffect(0.7)
-                }
-                if let icon {
-                    Image(systemName: icon)
-                        .shFont(11, weight: .semibold)
-                }
-                Text(label)
-                    .shFont(11, weight: .medium)
-            }
-            .foregroundColor(foreground)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(background)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: style == .ghost ? 0 : 1)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-    }
-
-    private var foreground: Color {
-        switch style {
-        case .primary: return .white
-        case .outline: return .primary
-        case .ghost: return .secondary
-        case .success: return .green
-        }
-    }
-
-    private var background: Color {
-        switch style {
-        case .primary: return isHovered ? Theme.accent.opacity(0.9) : Theme.accent
-        case .outline: return isHovered ? Theme.mutedHover : Color.clear
-        case .ghost: return isHovered ? Theme.mutedHover : Color.clear
-        case .success: return .green.opacity(0.08)
-        }
-    }
-
-    private var borderColor: Color {
-        switch style {
-        case .primary: return Theme.accent
-        case .outline: return isHovered ? Theme.borderHover : Theme.border
-        case .ghost: return .clear
-        case .success: return .green.opacity(0.2)
-        }
-    }
-}
-
-// MARK: Stat Card
-
-struct SHStatCard: View {
-    let label: String
-    let value: String
-    var sub: String = ""
-
-    var body: some View {
-        VStack(spacing: 3) {
-            Text(label)
-                .shFont(11, weight: .medium)
-                .foregroundColor(.secondary)
-                .textCase(.uppercase)
-            Text(value)
-                .shFont(14, weight: .bold, design: .monospaced)
-                .contentTransition(.numericText())
-                .animation(.easeOut(duration: 0.3), value: value)
-            if !sub.isEmpty {
-                Text(sub)
-                    .shFont(11)
-                    .foregroundColor(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                .strokeBorder(Theme.border, lineWidth: 1)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): \(value)" + (sub.isEmpty ? "" : ", \(sub)"))
     }
 }
 

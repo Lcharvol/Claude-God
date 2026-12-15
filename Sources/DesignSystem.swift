@@ -1,0 +1,487 @@
+// DesignSystem.swift
+// Shared tokens and building blocks for every popover screen.
+
+import SwiftUI
+
+// MARK: - Design tokens
+
+/// Multiplier applied to every font size in the popover (see `TextScale`).
+struct TextScaleKey: EnvironmentKey {
+    static let defaultValue: Double = 1.0
+}
+
+extension EnvironmentValues {
+    var textScale: Double {
+        get { self[TextScaleKey.self] }
+        set { self[TextScaleKey.self] = newValue }
+    }
+}
+
+struct ScaledFont: ViewModifier {
+    @Environment(\.textScale) private var scale
+    let size: CGFloat
+    let weight: Font.Weight
+    let design: Font.Design
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size * scale, weight: weight, design: design))
+    }
+}
+
+extension View {
+    /// `.font(.system(size:weight:design:))` scaled by the user's text-size preference.
+    /// Every popover font goes through this so one setting resizes the whole UI.
+    func shFont(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, design: design))
+    }
+}
+
+enum Theme {
+    static let radius: CGFloat = 8
+    static let border = Color.primary.opacity(0.08)
+    static let borderHover = Color.primary.opacity(0.15)
+    static let muted = Color.primary.opacity(0.04)
+    static let mutedHover = Color.primary.opacity(0.08)
+    static let accent = Color(red: 0.56, green: 0.39, blue: 0.98)  // indigo-ish
+    static let accentMuted = Color(red: 0.56, green: 0.39, blue: 0.98).opacity(0.1)
+
+    /// Fill for grouped containers (`InsetGroup`) — a step above the window material.
+    static let groupFill = Color.primary.opacity(0.035)
+    /// Fill for the navigation rail, slightly darker than the content column.
+    static let railFill = Color.primary.opacity(0.03)
+    static let groupRadius: CGFloat = 10
+
+    static let sidebarWidth: CGFloat = 48
+    static let contentPadding: CGFloat = 14
+}
+
+// MARK: - Status colors
+
+extension UsageLevel {
+    /// Restrained palette for the popover: the brand accent while things are fine,
+    /// and only switch to warm colors when the user actually needs to pay attention.
+    /// (`color` stays green/orange/red for the menu bar ring, where it is the only signal.)
+    var tint: Color {
+        switch self {
+        case .good: return Theme.accent
+        case .warning: return .orange
+        case .critical: return .red
+        }
+    }
+}
+
+// MARK: - Formatting
+
+/// Pure formatting helpers shared by every screen.
+enum Format {
+    static func utilization(_ value: Double) -> String {
+        if value >= 99.5 { return "100%" }
+        if value >= 95 { return String(format: "%.1f%%", value) }
+        return "\(Int(value))%"
+    }
+
+    static func cost(_ cost: Double) -> String {
+        if cost >= 0.01 { return String(format: "$%.2f", cost) }
+        return String(format: "$%.3f", cost)
+    }
+
+    /// "in 2h 14m", "in 3d 4h", "now" — time left until `date`, relative to `now`.
+    static func relativeReset(_ date: Date, now: Date = Date()) -> String {
+        let remaining = date.timeIntervalSince(now)
+        guard remaining > 0 else { return "now" }
+        let totalMinutes = Int(remaining) / 60
+        let minutes = totalMinutes % 60
+        let totalHours = totalMinutes / 60
+        let hours = totalHours % 24
+        let days = totalHours / 24
+        if days > 0 {
+            return hours > 0 ? "in \(days)d \(hours)h" : "in \(days)d"
+        }
+        if hours > 0 { return "in \(hours)h \(minutes)m" }
+        return "in \(minutes)m"
+    }
+}
+
+// ============================================================
+// MARK: - shadcn-style components
+// ============================================================
+
+// MARK: Divider
+
+struct SHDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(Theme.border)
+            .frame(height: 1)
+    }
+}
+
+// MARK: Card
+
+struct SHCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                    .strokeBorder(Theme.border, lineWidth: 1)
+            )
+    }
+}
+
+// MARK: Label
+
+struct SHLabel: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .shFont(11, weight: .semibold)
+            .foregroundColor(.primary.opacity(0.7))
+    }
+}
+
+// MARK: Badge
+
+struct SHBadge: View {
+    let text: String
+    var color: Color = .primary
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 5, height: 5)
+            Text(text)
+                .shFont(11, weight: .medium)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(
+            Capsule()
+                .strokeBorder(Theme.border, lineWidth: 1)
+        )
+    }
+}
+
+// MARK: Tab
+
+struct SHTab: View {
+    let label: String
+    let isActive: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .shFont(11, weight: isActive ? .semibold : .medium)
+                .foregroundColor(isActive ? .primary : .secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(isActive ? Color(nsColor: .controlBackgroundColor) : Color.clear)
+                        .shadow(color: isActive ? Color.black.opacity(0.06) : .clear, radius: 1, y: 1)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: Icon Button
+
+struct SHIconButton: View {
+    let icon: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .shFont(11, weight: .medium)
+                .foregroundColor(.secondary)
+                .frame(width: 26, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isHovered ? Theme.mutedHover : Color.clear)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(isHovered ? Theme.borderHover : Theme.border, lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+    }
+}
+
+// MARK: Button
+
+enum SHButtonStyle {
+    case primary, outline, ghost, success
+}
+
+struct SHButton: View {
+    let label: String
+    var icon: String? = nil
+    var style: SHButtonStyle = .primary
+    var isLoading: Bool = false
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .scaleEffect(0.7)
+                }
+                if let icon {
+                    Image(systemName: icon)
+                        .shFont(11, weight: .semibold)
+                }
+                Text(label)
+                    .shFont(11, weight: .medium)
+            }
+            .foregroundColor(foreground)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(background)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(borderColor, lineWidth: style == .ghost ? 0 : 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+    }
+
+    private var foreground: Color {
+        switch style {
+        case .primary: return .white
+        case .outline: return .primary
+        case .ghost: return .secondary
+        case .success: return .green
+        }
+    }
+
+    private var background: Color {
+        switch style {
+        case .primary: return isHovered ? Theme.accent.opacity(0.9) : Theme.accent
+        case .outline: return isHovered ? Theme.mutedHover : Color.clear
+        case .ghost: return isHovered ? Theme.mutedHover : Color.clear
+        case .success: return .green.opacity(0.08)
+        }
+    }
+
+    private var borderColor: Color {
+        switch style {
+        case .primary: return Theme.accent
+        case .outline: return isHovered ? Theme.borderHover : Theme.border
+        case .ghost: return .clear
+        case .success: return .green.opacity(0.2)
+        }
+    }
+}
+
+// MARK: Stat Card
+
+struct SHStatCard: View {
+    let label: String
+    let value: String
+    var sub: String = ""
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(label)
+                .shFont(11, weight: .medium)
+                .foregroundColor(.secondary)
+                .textCase(.uppercase)
+            Text(value)
+                .shFont(14, weight: .bold, design: .monospaced)
+                .contentTransition(.numericText())
+                .animation(.easeOut(duration: 0.3), value: value)
+            if !sub.isEmpty {
+                Text(sub)
+                    .shFont(11)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                .strokeBorder(Theme.border, lineWidth: 1)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label): \(value)" + (sub.isEmpty ? "" : ", \(sub)"))
+    }
+}
+
+// ============================================================
+// MARK: - Building blocks (hero layout)
+// ============================================================
+
+// MARK: Usage ring
+
+/// Circular progress used as the hero of the Usage screen.
+struct UsageRing<Center: View>: View {
+    let fraction: Double          // 0...1
+    let tint: Color
+    var diameter: CGFloat = 136
+    var lineWidth: CGFloat = 12
+    @ViewBuilder let center: Center
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Theme.muted, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: CGFloat(min(max(fraction, 0), 1)))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.easeOut(duration: 0.6), value: fraction)
+            center
+        }
+        .frame(width: diameter, height: diameter)
+    }
+}
+
+// MARK: Usage bar
+
+/// Thin linear progress bar.
+struct UsageBar: View {
+    let fraction: Double          // 0...1
+    let tint: Color
+    var height: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.muted)
+                Capsule()
+                    .fill(tint)
+                    .frame(width: max(0, geo.size.width * CGFloat(min(max(fraction, 0), 1))))
+                    .animation(.easeOut(duration: 0.6), value: fraction)
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: Section header
+
+struct SectionHeader: View {
+    let title: String
+    var trailing: String? = nil
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .shFont(11, weight: .semibold)
+                .foregroundColor(.secondary)
+            Spacer()
+            if let trailing {
+                Text(trailing)
+                    .shFont(11)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+// MARK: Inset group
+
+/// System Settings–style grouped container: one soft fill, rows split by hairlines.
+/// Put `GroupDivider()` between rows.
+struct InsetGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) { content }
+            .padding(.horizontal, 10)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous)
+                    .fill(Theme.groupFill)
+            )
+    }
+}
+
+struct GroupDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(Theme.border)
+            .frame(height: 1)
+    }
+}
+
+// MARK: Info row
+
+/// A label/value row for `InsetGroup`: leading icon, title, trailing value.
+struct InfoRow: View {
+    let icon: String
+    let title: String
+    let value: String
+    var iconTint: Color = .secondary
+    var valueTint: Color = .primary
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .shFont(11, weight: .medium)
+                .foregroundColor(iconTint)
+                .frame(width: 16)
+            Text(title)
+                .shFont(12)
+            Spacer(minLength: 8)
+            Text(value)
+                .shFont(12, weight: .medium, design: .monospaced)
+                .foregroundColor(valueTint)
+                .contentTransition(.numericText())
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Sidebar button
+
+/// Icon-only navigation item for the left rail.
+struct SidebarButton: View {
+    let icon: String
+    let label: String
+    var isActive: Bool = false
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .shFont(14, weight: isActive ? .semibold : .regular)
+                .foregroundColor(isActive ? Theme.accent : (isHovered ? .primary : .secondary))
+                .frame(width: 32, height: 32)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(isActive ? Theme.accentMuted : (isHovered ? Theme.mutedHover : Color.clear))
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+}

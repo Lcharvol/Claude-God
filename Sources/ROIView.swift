@@ -126,7 +126,7 @@ struct ROIView: View {
     private func tiles(_ stats: ROIStats) -> some View {
         MetricTileRow {
             MetricTile(label: "Spend", value: Format.costCompact(stats.totalCost), footnote: "\(stats.period) days")
-            MetricTile(label: "Lines changed", value: "\(stats.totalLinesChanged)")
+            MetricTile(label: "Lines changed", value: stats.totalLinesChanged.formatted())
             MetricTile(label: "Per line", value: Format.cost(stats.costPerLine))
         }
     }

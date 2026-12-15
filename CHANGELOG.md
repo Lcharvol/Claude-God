@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.28.1] - 2026-12-15
+
+### Fixed
+- **The "Update available" banner never appeared while the app kept running** — the release check only ran once at launch, and the app usually stays open for days, so a release published meanwhile went unnoticed until a relaunch. The app now re-checks every 6 hours and when the popover opens, at most once an hour to stay under GitHub's unauthenticated rate limit. Failed checks are logged instead of dropped silently ([#61](https://github.com/Lcharvol/Claude-God/pull/61))
+
 ## [2.28.0] - 2026-12-15
 
 ### Added

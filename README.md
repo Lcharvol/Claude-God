@@ -165,6 +165,9 @@ git tag v2.8.0 && git push origin v2.8.0
 
 ## Changelog
 
+### v2.28.1
+- **Fixed**: The "Update available" banner now shows up without relaunching — the app re-checks for releases every 6 hours and when the popover opens ([#61](https://github.com/Lcharvol/Claude-God/pull/61))
+
 ### v2.28.0
 - **Added**: API tab — spend per Anthropic API key (today / 7 days / 30 days, daily chart, per-key breakdown) from the Admin API, with an Admin key stored in the Keychain and an in-app setup guide ([#58](https://github.com/Lcharvol/Claude-God/pull/58))
 - **Fixed**: The desktop widget never showed up in the widget gallery; it is now sandboxed and signed so macOS registers it ([#59](https://github.com/Lcharvol/Claude-God/pull/59), fixes [#52](https://github.com/Lcharvol/Claude-God/issues/52))

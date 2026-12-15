@@ -5,6 +5,7 @@
 
 import WidgetKit
 import SwiftUI
+import AppKit
 
 // MARK: - Timeline
 
@@ -56,20 +57,46 @@ struct ClaudeGodProvider: TimelineProvider {
 
 // MARK: - Styling
 
+/// The app's visual language (black canvas, warm ink, light numbers, mono
+/// labels), restated here because the widget target can't see `Sources/`.
 enum WidgetStyle {
-    static let accent = Color(red: 0.56, green: 0.39, blue: 0.98)
-
-    static func color(for utilization: Double) -> Color {
-        utilization < 50 ? .green : utilization < 80 ? .orange : .red
+    private static func adaptive(dark: UInt32, light: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(
+                srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+                green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255,
+                alpha: 1
+            )
+        })
     }
 
-    /// Brand-ish dot per provider, matching the app's ProviderID tints.
+    static let canvas = adaptive(dark: 0x000000, light: 0xF6F3EE)
+    static let ink = adaptive(dark: 0xF2EEE7, light: 0x141210)
+    static let inkTertiary = ink.opacity(0.56)
+    static let track = ink.opacity(0.1)
+
+    static let ringSession = adaptive(dark: 0xFB923C, light: 0xE8730F)
+    static let ringWeekly = adaptive(dark: 0x34D399, light: 0x0F9F6E)
+    static let ringModel = adaptive(dark: 0xA78BFA, light: 0x7C5CF2)
+    static let critical = adaptive(dark: 0xFF5A4F, light: 0xD92D20)
+
+    /// Tracking of the light numbers and of the uppercase mono labels, in points.
+    static let numberKerning: CGFloat = -0.3
+    static let labelKerning: CGFloat = 0.4
+
+    static func color(for utilization: Double) -> Color {
+        utilization < 50 ? ringWeekly : utilization < 80 ? ringSession : critical
+    }
+
+    /// Dot per provider, matching the app's provider colours.
     static func tint(for provider: String) -> Color {
         switch provider {
-        case "anthropic": return Color(red: 0.85, green: 0.47, blue: 0.34)
-        case "openai": return Color(red: 0.06, green: 0.64, blue: 0.50)
-        case "gemini": return Color(red: 0.26, green: 0.52, blue: 0.96)
-        default: return .secondary
+        case "anthropic": return adaptive(dark: 0xFF8A5C, light: 0xE0623A)
+        case "openai": return adaptive(dark: 0x3FE0C0, light: 0x0FA88E)
+        case "gemini": return adaptive(dark: 0x6F9BFF, light: 0x3F6FE8)
+        default: return inkTertiary
         }
     }
 
@@ -80,6 +107,54 @@ enum WidgetStyle {
 
 // MARK: - Components
 
+/// Small uppercase mono caption.
+private struct WidgetLabel: View {
+    let text: String
+    var size: CGFloat = 7.5
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: size, design: .monospaced))
+            .kerning(WidgetStyle.labelKerning)
+            .foregroundColor(WidgetStyle.inkTertiary)
+            .lineLimit(1)
+    }
+}
+
+/// The app's mark: three concentric arcs in the data colours.
+private struct WidgetMark: View {
+    private static let diameters: [CGFloat] = [16, 10.5, 5]
+    private static let fractions: [CGFloat] = [0.72, 0.58, 0.86]
+    private static let tints: [Color] = [WidgetStyle.ringSession, WidgetStyle.ringWeekly, WidgetStyle.ringModel]
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(Self.tints.enumerated()), id: \.offset) { index, tint in
+                Circle()
+                    .trim(from: 0, to: Self.fractions[index])
+                    .stroke(tint, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: Self.diameters[index], height: Self.diameters[index])
+            }
+        }
+        .frame(width: 18, height: 18)
+    }
+}
+
+/// Canvas behind the widget: the container background where the system has
+/// one (macOS 14+), a plain fill before that.
+private struct WidgetCanvas: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 14.0, *) {
+            content.containerBackground(WidgetStyle.canvas, for: .widget)
+        } else {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(WidgetStyle.canvas)
+        }
+    }
+}
+
 struct QuotaGaugeView: View {
     let gauge: WidgetPayload.Gauge
 
@@ -87,21 +162,19 @@ struct QuotaGaugeView: View {
         VStack(spacing: 4) {
             ZStack {
                 Circle()
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 3)
+                    .stroke(WidgetStyle.track, lineWidth: 2.5)
                 Circle()
                     .trim(from: 0, to: CGFloat(min(gauge.utilization, 100) / 100))
                     .stroke(WidgetStyle.color(for: gauge.utilization),
-                            style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(Int(gauge.utilization))%")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.system(size: 11, weight: .light))
+                    .kerning(WidgetStyle.numberKerning)
             }
             .frame(width: 36, height: 36)
 
-            Text(gauge.label)
-                .font(.system(size: 8, weight: .medium))
-                .foregroundColor(.secondary)
-                .lineLimit(1)
+            WidgetLabel(text: gauge.label)
         }
     }
 }
@@ -113,18 +186,15 @@ struct QuotaBarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 2) {
-                Text(gauge.label)
-                    .font(.system(size: 8, weight: .medium))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
+                WidgetLabel(text: gauge.label)
                 Spacer(minLength: 2)
                 Text("\(Int(gauge.utilization))%")
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                    .foregroundColor(gauge.utilization >= 50 ? WidgetStyle.color(for: gauge.utilization) : .primary)
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundColor(gauge.utilization >= 50 ? WidgetStyle.color(for: gauge.utilization) : WidgetStyle.ink)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.08))
+                    Capsule().fill(WidgetStyle.track)
                     Capsule()
                         .fill(WidgetStyle.color(for: gauge.utilization))
                         .frame(width: geo.size.width * CGFloat(min(max(gauge.utilization, 0), 100) / 100))
@@ -147,7 +217,7 @@ struct ProviderRowView: View {
                 .frame(width: 6, height: 6)
             if showsName {
                 Text(section.name)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 10))
                     .lineLimit(1)
                     .frame(width: 52, alignment: .leading)
             }
@@ -181,11 +251,11 @@ struct ClaudeGodWidgetView: View {
             if sections.isEmpty {
                 Spacer()
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 16))
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 16, weight: .light))
+                    .foregroundColor(WidgetStyle.inkTertiary)
                 Text("Open app to load data")
                     .font(.system(size: 10))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(WidgetStyle.inkTertiary)
                 Spacer()
             } else if sections.count == 1, let only = sections.first {
                 singleProvider(only)
@@ -194,26 +264,24 @@ struct ClaudeGodWidgetView: View {
             }
         }
         .padding(12)
+        .foregroundColor(WidgetStyle.ink)
+        .modifier(WidgetCanvas())
     }
 
     private var header: some View {
         HStack(spacing: 4) {
-            Text("C")
-                .font(.system(size: 11, weight: .heavy))
-                .foregroundColor(.white)
-                .frame(width: 18, height: 18)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(WidgetStyle.accent))
+            WidgetMark()
             Text(sections.count == 1 ? (sections.first?.name ?? "Claude God") : "Claude God")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 11))
             Spacer()
             if let stale = staleness {
                 Text(stale)
-                    .font(.system(size: 8, weight: .medium))
-                    .foregroundColor(.orange)
+                    .font(.system(size: 8, design: .monospaced))
+                    .foregroundColor(WidgetStyle.ringSession)
             } else if let cost = entry.payload?.todayCost, cost > 0 {
                 Text(WidgetStyle.cost(cost))
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(WidgetStyle.inkTertiary)
             }
         }
     }
@@ -230,9 +298,7 @@ struct ClaudeGodWidgetView: View {
             .frame(maxWidth: .infinity)
 
             if section.provider == "anthropic", let messages = entry.payload?.todayMessages, messages > 0 {
-                Text("\(messages) messages today")
-                    .font(.system(size: 9))
-                    .foregroundColor(.secondary)
+                WidgetLabel(text: "\(messages) messages today", size: 8)
             }
         }
     }

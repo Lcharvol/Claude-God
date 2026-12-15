@@ -72,7 +72,7 @@ struct RingSettingsPreview: View {
                 if rings.isEmpty {
                     Image(systemName: "c.circle")
                         .font(.system(size: 28))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 } else {
                     ForEach(rings.indices, id: \.self) { i in
                         let diam = Self.outerDiameter - CGFloat(i) * Self.step * 2
@@ -102,12 +102,12 @@ struct RingSettingsPreview: View {
                             if let u = util {
                                 Text("\(Int(u))%")
                                     .font(.system(size: 11, design: .monospaced))
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(Theme.inkTertiary)
                             }
                         } else {
                             Text("—")
                                 .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.inkTertiary)
                         }
                     }
                 }

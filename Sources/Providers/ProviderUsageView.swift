@@ -86,18 +86,17 @@ struct ProviderUsageView: View {
         UsageRing(fraction: quota.utilization / 100, tint: quota.level.tint) {
             VStack(spacing: 2) {
                 Text(Format.utilization(quota.utilization))
-                    .shFont(32, weight: .bold, design: .rounded)
-                    .foregroundColor(quota.level == .good ? .primary : quota.level.tint)
+                    .shDisplay(40)
+                    .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
                     .contentTransition(.numericText())
                 Text(quota.label)
-                    .shFont(11, weight: .medium)
-                    .foregroundColor(.secondary)
+                    .shMeta()
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                     Text("resets \(Format.relativeReset(resetsAt))")
                         .shFont(10, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
             .padding(.horizontal, 16)
@@ -153,7 +152,7 @@ struct ProviderUsageView: View {
             }
             Text(Self.billedElsewhereNote(provider: provider))
                 .shFont(10)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -171,7 +170,7 @@ private struct ProviderQuotaRow: View {
         HStack(spacing: 8) {
             Image(systemName: quota.icon)
                 .shFont(11, weight: .medium)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(quota.label)
@@ -180,15 +179,15 @@ private struct ProviderQuotaRow: View {
                 if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                     Text("Resets \(Format.relativeReset(resetsAt))")
                         .shFont(10, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
             Spacer(minLength: 8)
             UsageBar(fraction: quota.utilization / 100, tint: quota.level.tint)
                 .frame(width: 64)
             Text(Format.utilization(quota.utilization))
-                .shFont(12, weight: .semibold, design: .monospaced)
-                .foregroundColor(quota.level == .good ? .primary : quota.level.tint)
+                .shFont(12, weight: .medium, design: .monospaced)
+                .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
                 .frame(width: 44, alignment: .trailing)
         }
         .padding(.vertical, 8)

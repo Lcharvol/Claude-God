@@ -64,18 +64,17 @@ struct UsageHeroView: View {
             UsageRing(fraction: quota.utilization / 100, tint: quota.level.tint) {
                 VStack(spacing: 2) {
                     Text(Format.utilization(quota.utilization))
-                        .shFont(32, weight: .bold, design: .rounded)
-                        .foregroundColor(quota.level == .good ? .primary : quota.level.tint)
+                        .shDisplay(40)
+                        .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
                         .contentTransition(.numericText())
                     Text(quota.label)
-                        .shFont(11, weight: .medium)
-                        .foregroundColor(.secondary)
+                        .shMeta()
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                         Text("resets \(Format.relativeReset(resetsAt))")
                             .shFont(10, design: .monospaced)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.inkTertiary)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -92,9 +91,9 @@ struct UsageHeroView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundColor(insight.tint)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 5)
-                .background(Capsule().fill(insight.tint.opacity(0.1)))
+                .background(PillOutline(color: insight.tint.opacity(0.35)))
                 .multilineTextAlignment(.center)
             }
         }
@@ -112,10 +111,10 @@ struct UsageHeroView: View {
     /// At most one hint under the ring — the most actionable one wins.
     private var insight: Insight? {
         if let prediction = manager.burnRatePrediction {
-            return Insight(icon: "gauge.with.needle", text: "Limit in \(prediction) at this pace", tint: .orange)
+            return Insight(icon: "gauge.with.needle", text: "Limit in \(prediction) at this pace", tint: Theme.warning)
         }
         if let tip = manager.modelAdvisorTip {
-            return Insight(icon: "lightbulb", text: tip, tint: .secondary)
+            return Insight(icon: "lightbulb", text: tip, tint: Theme.inkTertiary)
         }
         return nil
     }
@@ -126,18 +125,19 @@ struct UsageHeroView: View {
         InsetGroup {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(.green)
-                    .frame(width: 7, height: 7)
+                    .fill(Theme.positive)
+                    .frame(width: 6, height: 6)
+                    .shGlow(Theme.positive.opacity(0.8), radius: 3)
                     .frame(width: 16)
                 Text("Live session")
                     .shFont(12)
                 Spacer()
                 Text("\(manager.activeSessionMessages) msgs")
                     .shFont(11, design: .monospaced)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.inkTertiary)
                 Text(Format.cost(manager.activeSessionCost))
-                    .shFont(12, weight: .semibold, design: .monospaced)
-                    .foregroundColor(.green)
+                    .shFont(12, weight: .medium, design: .monospaced)
+                    .foregroundColor(Theme.positive)
                     .contentTransition(.numericText())
             }
             .padding(.vertical, 8)
@@ -159,7 +159,7 @@ struct UsageHeroView: View {
                     HStack(spacing: 8) {
                         UsageBar(fraction: util / 100, tint: UsageLevel(utilization: util).tint, height: 5)
                         Text(Format.utilization(util))
-                            .shFont(12, weight: .semibold, design: .monospaced)
+                            .shFont(12, weight: .medium, design: .monospaced)
                             .foregroundColor(UsageLevel(utilization: util).tint)
                             .frame(width: 44, alignment: .trailing)
                     }
@@ -196,7 +196,7 @@ struct UsageHeroView: View {
                     icon: manager.isPeakHours ? "sun.max.fill" : "moon.stars.fill",
                     title: manager.isPeakHours ? "Peak hours" : "Off-peak",
                     value: manager.peakTransitionDescription,
-                    iconTint: manager.isPeakHours ? .orange : .indigo
+                    iconTint: manager.isPeakHours ? Theme.warning : Theme.accent
                 )
                 .help("Peak hours: \(UsageManager.peakHoursDescription) (US Pacific)")
                 if let forecast = manager.monthlyForecast {
@@ -224,7 +224,7 @@ private struct QuotaRow: View {
         HStack(spacing: 8) {
             Image(systemName: quota.icon)
                 .shFont(11, weight: .medium)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.inkTertiary)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(quota.label)
@@ -233,15 +233,15 @@ private struct QuotaRow: View {
                 if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                     Text("Resets \(Format.relativeReset(resetsAt))")
                         .shFont(10, design: .monospaced)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.inkTertiary)
                 }
             }
             Spacer(minLength: 8)
             UsageBar(fraction: quota.utilization / 100, tint: quota.level.tint)
                 .frame(width: Self.barWidth)
             Text(Format.utilization(quota.utilization))
-                .shFont(12, weight: .semibold, design: .monospaced)
-                .foregroundColor(quota.level == .good ? .primary : quota.level.tint)
+                .shFont(12, weight: .medium, design: .monospaced)
+                .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
                 .frame(width: 44, alignment: .trailing)
         }
         .padding(.vertical, 8)

@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.31.0] - 2026-12-16
+
+### Changed
+- **New look for the popover and the widget** — the app now uses the landing page's visual language. It has a black canvas, warm off-white text, hairline groups instead of filled cards, light display numbers, mono uppercase section labels behind a short red rule, and pill buttons. Light mode uses a warm off-white canvas. Status colours keep their meaning: orange and red still mean "watch out", healthy uses violet, and the red accent is decoration only. The menu bar ring colours are unchanged [#66](https://github.com/Lcharvol/Claude-God/pull/66)
+- **New logo** — three usage rings (session, weekly, model) with a red tick at twelve o'clock, replacing the violet swirl. It is used for the app icon, the rail and widget marks, the site favicon and the README [#67](https://github.com/Lcharvol/Claude-God/pull/67)
+- **Redesigned website** — claudegod.app now tells the multi-provider story:
+  - a hero that cycles through Claude, ChatGPT and Gemini;
+  - a scroll-driven tour of the six tabs;
+  - numbered chapters, with the changelog kept as one card per release.
+
+  Everything stays still with reduced motion [#66](https://github.com/Lcharvol/Claude-God/pull/66)
+
 ## [2.30.1] - 2026-12-15
 
 ### Fixed

@@ -173,6 +173,10 @@ git tag v2.8.0 && git push origin v2.8.0
 
 ## Changelog
 
+### v2.31.0
+- **Changed**: New look for the popover and the widget — black canvas, warm ink, hairlines and light numbers, matching the redesigned website [#66](https://github.com/Lcharvol/Claude-God/pull/66)
+- **Changed**: New three-ring logo for the app icon, widget and site [#67](https://github.com/Lcharvol/Claude-God/pull/67)
+
 ### v2.30.1
 - **Fixed**: Codex calls run through Amazon Bedrock, Azure or another vendor are no longer counted as ChatGPT plan usage; they're listed under "Billed elsewhere" [#65](https://github.com/Lcharvol/Claude-God/pull/65)
 

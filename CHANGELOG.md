@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.31.1] - 2026-12-16
+
+### Fixed
+- **The desktop widget showed "Please adopt containerBackground API" instead of its content** — since 2.31.0 its colours switched between light and dark in code, which WidgetKit can't carry to the process that draws widgets, so the widget's background was lost. The colours now come from the widget's asset catalog [#68](https://github.com/Lcharvol/Claude-God/pull/68)
+
 ## [2.31.0] - 2026-12-16
 
 ### Changed

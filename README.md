@@ -6,6 +6,10 @@
   <a href="https://github.com/Lcharvol/Claude-God/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Lcharvol/Claude-God/ci.yml?style=flat-square&label=CI" alt="CI"></a>
 </p>
 
+<p align="center">
+  <img src="assets/logo.png" width="128" height="128" alt="Claude God logo — three usage rings">
+</p>
+
 <h1 align="center">
   Claude God
 </h1>

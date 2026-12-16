@@ -652,23 +652,28 @@ struct EmbeddedTerminalView: View {
 
 // MARK: - Rings mark
 
-/// The app's mark in the rail: three concentric rings in the data colours
-/// (session, weekly, model), as on the landing page.
+/// The app's mark in the rail: the logo's three rings in the data colours
+/// (session, weekly, model) over faint tracks.
 struct RingsMark: View {
-    private static let diameters: [CGFloat] = [26, 17, 8]
-    private static let fractions: [CGFloat] = [0.72, 0.58, 0.86]
+    private static let diameters: [CGFloat] = [26, 18.5, 11]
+    private static let fractions: [CGFloat] = [0.62, 0.34, 0.83]
     private static let lineWidth: CGFloat = 2.2
+    private static let trackOpacity = 0.14
 
     private var tints: [Color] { [Theme.ringSession, Theme.ringWeekly, Theme.ringModel] }
 
     var body: some View {
         ZStack {
             ForEach(Array(tints.enumerated()), id: \.offset) { index, tint in
-                Circle()
-                    .trim(from: 0, to: Self.fractions[index])
-                    .stroke(tint, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: Self.diameters[index], height: Self.diameters[index])
+                ZStack {
+                    Circle()
+                        .stroke(Theme.ink.opacity(Self.trackOpacity), lineWidth: Self.lineWidth)
+                    Circle()
+                        .trim(from: 0, to: Self.fractions[index])
+                        .stroke(tint, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: Self.diameters[index], height: Self.diameters[index])
             }
         }
         .frame(width: 28, height: 28)

@@ -5,7 +5,6 @@
 
 import WidgetKit
 import SwiftUI
-import AppKit
 
 // MARK: - Timeline
 
@@ -60,27 +59,19 @@ struct ClaudeGodProvider: TimelineProvider {
 /// The app's visual language (black canvas, warm ink, light numbers, mono
 /// labels), restated here because the widget target can't see `Sources/`.
 enum WidgetStyle {
-    private static func adaptive(dark: UInt32, light: UInt32) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-            return NSColor(
-                srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
-                green: CGFloat((hex >> 8) & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255,
-                alpha: 1
-            )
-        })
-    }
-
-    static let canvas = adaptive(dark: 0x000000, light: 0xF6F3EE)
-    static let ink = adaptive(dark: 0xF2EEE7, light: 0x141210)
+    // Named colours from the widget's asset catalog, with light and dark
+    // variants. WidgetKit archives the view to render it in another process,
+    // and a block-based dynamic NSColor doesn't survive that: the background
+    // was dropped and macOS showed "Please adopt containerBackground API".
+    static let canvas = Color("Canvas")
+    static let ink = Color("Ink")
     static let inkTertiary = ink.opacity(0.56)
     static let track = ink.opacity(0.1)
 
-    static let ringSession = adaptive(dark: 0xFB923C, light: 0xE8730F)
-    static let ringWeekly = adaptive(dark: 0x34D399, light: 0x0F9F6E)
-    static let ringModel = adaptive(dark: 0xA78BFA, light: 0x7C5CF2)
-    static let critical = adaptive(dark: 0xFF5A4F, light: 0xD92D20)
+    static let ringSession = Color("RingSession")
+    static let ringWeekly = Color("RingWeekly")
+    static let ringModel = Color("RingModel")
+    static let critical = Color("Critical")
 
     /// Tracking of the light numbers and of the uppercase mono labels, in points.
     static let numberKerning: CGFloat = -0.3
@@ -93,9 +84,9 @@ enum WidgetStyle {
     /// Dot per provider, matching the app's provider colours.
     static func tint(for provider: String) -> Color {
         switch provider {
-        case "anthropic": return adaptive(dark: 0xFF8A5C, light: 0xE0623A)
-        case "openai": return adaptive(dark: 0x3FE0C0, light: 0x0FA88E)
-        case "gemini": return adaptive(dark: 0x6F9BFF, light: 0x3F6FE8)
+        case "anthropic": return Color("ProviderClaude")
+        case "openai": return Color("ProviderChatGPT")
+        case "gemini": return Color("ProviderGemini")
         default: return inkTertiary
         }
     }
@@ -144,20 +135,6 @@ private struct WidgetMark: View {
             }
         }
         .frame(width: 18, height: 18)
-    }
-}
-
-/// Canvas behind the widget: the container background where the system has
-/// one (macOS 14+), a plain fill before that.
-private struct WidgetCanvas: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 14.0, *) {
-            content.containerBackground(WidgetStyle.canvas, for: .widget)
-        } else {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(WidgetStyle.canvas)
-        }
     }
 }
 
@@ -271,7 +248,7 @@ struct ClaudeGodWidgetView: View {
         }
         .padding(12)
         .foregroundColor(WidgetStyle.ink)
-        .modifier(WidgetCanvas())
+        .containerBackground(for: .widget) { WidgetStyle.canvas }
     }
 
     private var header: some View {

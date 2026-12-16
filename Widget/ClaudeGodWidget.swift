@@ -121,20 +121,26 @@ private struct WidgetLabel: View {
     }
 }
 
-/// The app's mark: three concentric arcs in the data colours.
+/// The app's mark: the logo's three rings over faint tracks.
 private struct WidgetMark: View {
-    private static let diameters: [CGFloat] = [16, 10.5, 5]
-    private static let fractions: [CGFloat] = [0.72, 0.58, 0.86]
+    private static let diameters: [CGFloat] = [17, 11.5, 6]
+    private static let fractions: [CGFloat] = [0.62, 0.34, 0.83]
+    private static let lineWidth: CGFloat = 1.6
+    private static let trackOpacity = 0.14
     private static let tints: [Color] = [WidgetStyle.ringSession, WidgetStyle.ringWeekly, WidgetStyle.ringModel]
 
     var body: some View {
         ZStack {
             ForEach(Array(Self.tints.enumerated()), id: \.offset) { index, tint in
-                Circle()
-                    .trim(from: 0, to: Self.fractions[index])
-                    .stroke(tint, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: Self.diameters[index], height: Self.diameters[index])
+                ZStack {
+                    Circle()
+                        .stroke(WidgetStyle.ink.opacity(Self.trackOpacity), lineWidth: Self.lineWidth)
+                    Circle()
+                        .trim(from: 0, to: Self.fractions[index])
+                        .stroke(tint, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: Self.diameters[index], height: Self.diameters[index])
             }
         }
         .frame(width: 18, height: 18)

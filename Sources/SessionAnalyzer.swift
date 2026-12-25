@@ -44,30 +44,52 @@ enum ModelPricing {
     struct Price {
         let input: Double
         let output: Double
-        let cacheCreation: Double
         let cacheRead: Double
+
+        /// Takes $/MTok, as published.
+        init(input: Double, output: Double, cacheRead: Double) {
+            self.input = input / 1_000_000
+            self.output = output / 1_000_000
+            self.cacheRead = cacheRead / 1_000_000
+        }
+
+        // Cache writes cost the same multiple of the input price on every model.
+        var cacheWrite5m: Double { input * 1.25 }
+        var cacheWrite1h: Double { input * 2 }
     }
 
-    // Pricing as of March 2026 — covers Claude 4.x and 3.x families
-    // Uses ≤200K token pricing (standard). Model strings use contains() matching.
-    static func price(for model: String) -> Price {
-        let m = model.lowercased()
-        if m.contains("opus") {
-            return Price(input: 5.0 / 1_000_000, output: 25.0 / 1_000_000,
-                         cacheCreation: 6.25 / 1_000_000, cacheRead: 0.50 / 1_000_000)
+    /// Pricing as of December 2026, https://platform.claude.com/docs/en/about-claude/pricing
+    /// The first name found in the model string wins, so a version comes before its family.
+    private static let prices: [(name: String, price: Price)] = [
+        ("fable-5-2", Price(input: 8, output: 40, cacheRead: 0.20)),
+        ("fable-5-1", Price(input: 10, output: 50, cacheRead: 0.25)),
+        ("fable", Price(input: 10, output: 50, cacheRead: 1)),
+        ("mythos-5-2", Price(input: 8, output: 40, cacheRead: 0.20)),
+        ("mythos-5-1", Price(input: 10, output: 50, cacheRead: 0.25)),
+        ("mythos", Price(input: 10, output: 50, cacheRead: 1)),
+        ("opus-5-6", Price(input: 4, output: 20, cacheRead: 0.20)),
+        ("opus-5-5", Price(input: 4, output: 20, cacheRead: 0.20)),
+        ("opus-4-1", Price(input: 15, output: 75, cacheRead: 1.50)),
+        ("opus-4-2025", Price(input: 15, output: 75, cacheRead: 1.50)), // claude-opus-4-20250514
+        ("opus", Price(input: 5, output: 25, cacheRead: 0.50)), // 5, 4.8, 4.7, 4.6 and 4.5
+        ("sonnet-5-6", Price(input: 2, output: 10, cacheRead: 0.10)),
+        ("sonnet-5-5", Price(input: 2, output: 10, cacheRead: 0.10)),
+        ("sonnet-5", Price(input: 2, output: 10, cacheRead: 0.20)),
+        ("sonnet", Price(input: 3, output: 15, cacheRead: 0.30)),
+        ("haiku-5-5", Price(input: 0.10, output: 0.50, cacheRead: 0.01)),
+        ("haiku", Price(input: 1, output: 5, cacheRead: 0.10)),
+    ]
+
+    /// Haiku 5.5 charges more for a request whose prompt, cache included, is over 100K tokens.
+    private static let longPromptHaiku = Price(input: 0.50, output: 2.50, cacheRead: 0.05)
+
+    static func price(for model: String, promptTokens: Int = 0) -> Price {
+        let m = model.lowercased().replacingOccurrences(of: ".", with: "-")
+        guard let match = prices.first(where: { m.contains($0.name) }) else {
+            Log.warn("Unknown model '\(model)' — using Sonnet pricing as fallback")
+            return Price(input: 3, output: 15, cacheRead: 0.30)
         }
-        if m.contains("sonnet") {
-            return Price(input: 3.0 / 1_000_000, output: 15.0 / 1_000_000,
-                         cacheCreation: 3.75 / 1_000_000, cacheRead: 0.30 / 1_000_000)
-        }
-        if m.contains("haiku") {
-            return Price(input: 1.0 / 1_000_000, output: 5.0 / 1_000_000,
-                         cacheCreation: 1.25 / 1_000_000, cacheRead: 0.10 / 1_000_000)
-        }
-        // Default to Sonnet pricing for unknown models
-        Log.warn("Unknown model '\(model)' — using Sonnet pricing as fallback")
-        return Price(input: 3.0 / 1_000_000, output: 15.0 / 1_000_000,
-                     cacheCreation: 3.75 / 1_000_000, cacheRead: 0.30 / 1_000_000)
+        return match.name == "haiku-5-5" && promptTokens > 100_000 ? longPromptHaiku : match.price
     }
 }
 
@@ -131,12 +153,37 @@ private struct JSONLUsage: Decodable {
     let outputTokens: Int?
     let cacheCreationInputTokens: Int?
     let cacheReadInputTokens: Int?
+    let cacheCreation: CacheCreation?
+
+    struct CacheCreation: Decodable {
+        let oneHour: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case oneHour = "ephemeral_1h_input_tokens"
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
         case inputTokens = "input_tokens"
         case outputTokens = "output_tokens"
         case cacheCreationInputTokens = "cache_creation_input_tokens"
         case cacheReadInputTokens = "cache_read_input_tokens"
+        case cacheCreation = "cache_creation"
+    }
+
+    /// What this response costs at API prices.
+    func cost(on model: String) -> Double {
+        let input = inputTokens ?? 0
+        let cacheWrite = cacheCreationInputTokens ?? 0
+        let cacheRead = cacheReadInputTokens ?? 0
+        // Logs that don't say how long a cache write lasts count as 5 minutes.
+        let oneHour = min(cacheCreation?.oneHour ?? 0, cacheWrite)
+        let price = ModelPricing.price(for: model, promptTokens: input + cacheWrite + cacheRead)
+        return Double(input) * price.input
+            + Double(outputTokens ?? 0) * price.output
+            + Double(cacheWrite - oneHour) * price.cacheWrite5m
+            + Double(oneHour) * price.cacheWrite1h
+            + Double(cacheRead) * price.cacheRead
     }
 }
 
@@ -570,11 +617,7 @@ class SessionAnalyzer {
                         cacheReadTokens: cacheRead
                     )
 
-                    let price = ModelPricing.price(for: model)
-                    let cost = Double(inputTokens) * price.input
-                        + Double(outputTokens) * price.output
-                        + Double(cacheCreation) * price.cacheCreation
-                        + Double(cacheRead) * price.cacheRead
+                    let cost = usage.cost(on: model)
 
                     var existing = modelAgg[model] ?? (tokens: TokenUsage(), cost: 0)
                     existing.tokens.add(tokens)
@@ -671,15 +714,7 @@ class SessionAnalyzer {
                         if firstTimestamp == nil { firstTimestamp = date }
                         lastTimestamp = date
                     }
-                    let input = usage.inputTokens ?? 0
-                    let output = usage.outputTokens ?? 0
-                    let cacheCr = usage.cacheCreationInputTokens ?? 0
-                    let cacheRd = usage.cacheReadInputTokens ?? 0
-                    let price = ModelPricing.price(for: model)
-                    cost += Double(input) * price.input
-                        + Double(output) * price.output
-                        + Double(cacheCr) * price.cacheCreation
-                        + Double(cacheRd) * price.cacheRead
+                    cost += usage.cost(on: model)
                     messageCount += 1
                     modelCounts[model, default: 0] += 1
                 }
@@ -777,16 +812,7 @@ class SessionAnalyzer {
                         lastTimestamp = date
                     }
 
-                    let input = usage.inputTokens ?? 0
-                    let output = usage.outputTokens ?? 0
-                    let cacheCr = usage.cacheCreationInputTokens ?? 0
-                    let cacheRd = usage.cacheReadInputTokens ?? 0
-
-                    let price = ModelPricing.price(for: model)
-                    cost += Double(input) * price.input
-                        + Double(output) * price.output
-                        + Double(cacheCr) * price.cacheCreation
-                        + Double(cacheRd) * price.cacheRead
+                    cost += usage.cost(on: model)
 
                     messageCount += 1
                     modelCounts[model, default: 0] += 1
@@ -836,11 +862,7 @@ class SessionAnalyzer {
                   isFirstOccurrence(entry, in: &seenResponses)
             else { return }
 
-            let price = ModelPricing.price(for: model)
-            cost += Double(usage.inputTokens ?? 0) * price.input
-                + Double(usage.outputTokens ?? 0) * price.output
-                + Double(usage.cacheCreationInputTokens ?? 0) * price.cacheCreation
-                + Double(usage.cacheReadInputTokens ?? 0) * price.cacheRead
+            cost += usage.cost(on: model)
             messageCount += 1
         }
 
@@ -976,11 +998,7 @@ extension SessionAnalyzer {
                     let cacheCr = usage.cacheCreationInputTokens ?? 0
                     let cacheRd = usage.cacheReadInputTokens ?? 0
 
-                    let price = ModelPricing.price(for: model)
-                    let cost = Double(input) * price.input
-                        + Double(output) * price.output
-                        + Double(cacheCr) * price.cacheCreation
-                        + Double(cacheRd) * price.cacheRead
+                    let cost = usage.cost(on: model)
 
                     modelCounts[model, default: 0] += 1
 
@@ -1097,11 +1115,7 @@ extension SessionAnalyzer {
                     let cacheCr = usage.cacheCreationInputTokens ?? 0
                     let cacheRd = usage.cacheReadInputTokens ?? 0
 
-                    let price = ModelPricing.price(for: model)
-                    let cost = Double(input) * price.input
-                        + Double(output) * price.output
-                        + Double(cacheCr) * price.cacheCreation
-                        + Double(cacheRd) * price.cacheRead
+                    let cost = usage.cost(on: model)
 
                     modelCounts[model, default: 0] += 1
 

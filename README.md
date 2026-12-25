@@ -173,6 +173,9 @@ git tag v2.8.0 && git push origin v2.8.0
 
 ## Changelog
 
+### v2.31.3
+- **Fixed**: The percentage and reset time in the usage ring no longer wrap or get cut off near the limit or at large text sizes [#71](https://github.com/Lcharvol/Claude-God/pull/71)
+
 ### v2.31.2
 - **Fixed**: Claude Code costs now use each model version's current API price, and 1-hour cache writes their own rate — costs shown for past days change too [#70](https://github.com/Lcharvol/Claude-God/pull/70)
 

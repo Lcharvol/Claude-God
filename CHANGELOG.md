@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.31.3] - 2026-12-25
+
+### Fixed
+- **Text in the usage ring wrapped or was cut off** — between 95% and 99.4%, a number like "99.0%" took two lines and pushed the reset time onto the ring. At the L and XL text sizes, "100%" was cut to "100…" or "10…" and the reset time wrapped. The percentage, label and reset time now each stay on one line, for Claude, ChatGPT and Gemini [#71](https://github.com/Lcharvol/Claude-God/pull/71)
+
 ## [2.31.2] - 2026-12-25
 
 ### Fixed

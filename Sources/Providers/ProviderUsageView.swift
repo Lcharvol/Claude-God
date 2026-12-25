@@ -83,28 +83,11 @@ struct ProviderUsageView: View {
     }
 
     private func heroSection(_ quota: UsageQuota) -> some View {
-        UsageRing(fraction: quota.utilization / 100, tint: quota.level.tint) {
-            VStack(spacing: 2) {
-                Text(Format.utilization(quota.utilization))
-                    .shDisplay(40)
-                    .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
-                    .contentTransition(.numericText())
-                Text(quota.label)
-                    .shMeta()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
-                    Text("resets \(Format.relativeReset(resetsAt))")
-                        .shFont(10, design: .monospaced)
-                        .foregroundColor(Theme.inkTertiary)
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 8)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(provider.displayName) \(quota.label), \(Int(quota.utilization)) percent used")
+        QuotaRing(quota: quota)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(provider.displayName) \(quota.label), \(Int(quota.utilization)) percent used")
     }
 
     @ViewBuilder

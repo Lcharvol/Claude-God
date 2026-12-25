@@ -61,26 +61,9 @@ struct UsageHeroView: View {
 
     private func heroSection(_ quota: UsageQuota) -> some View {
         VStack(spacing: 12) {
-            UsageRing(fraction: quota.utilization / 100, tint: quota.level.tint) {
-                VStack(spacing: 2) {
-                    Text(Format.utilization(quota.utilization))
-                        .shDisplay(40)
-                        .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
-                        .contentTransition(.numericText())
-                    Text(quota.label)
-                        .shMeta()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
-                        Text("resets \(Format.relativeReset(resetsAt))")
-                            .shFont(10, design: .monospaced)
-                            .foregroundColor(Theme.inkTertiary)
-                    }
-                }
-                .padding(.horizontal, 16)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(quota.label), \(Int(quota.utilization)) percent used")
+            QuotaRing(quota: quota)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(quota.label), \(Int(quota.utilization)) percent used")
 
             if let insight {
                 HStack(spacing: 6) {
@@ -208,6 +191,39 @@ struct UsageHeroView: View {
                     )
                 }
             }
+        }
+    }
+}
+
+// MARK: - Quota ring
+
+/// The hero ring of one limit: percentage, name and reset time, each kept on one
+/// line. The ring has a fixed size, so text that is too wide shrinks to fit.
+struct QuotaRing: View {
+    let quota: UsageQuota
+
+    private static let minimumTextScale: CGFloat = 0.6
+
+    var body: some View {
+        UsageRing(fraction: quota.utilization / 100, tint: quota.level.tint) {
+            VStack(spacing: 2) {
+                Text(Format.utilization(quota.utilization))
+                    .shDisplay(40)
+                    .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
+                    .contentTransition(.numericText())
+                Text(quota.label)
+                    .shMeta()
+                if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
+                    Text("resets \(Format.relativeReset(resetsAt))")
+                        .shFont(10, design: .monospaced)
+                        .foregroundColor(Theme.inkTertiary)
+                        // The ring is narrower at the height of this line.
+                        .padding(.horizontal, 8)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(Self.minimumTextScale)
+            .padding(.horizontal, 16)
         }
     }
 }

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.31.2] - 2026-12-25
+
+### Fixed
+- **Claude Code costs used outdated prices** — every model in a family shared one price from March, and Fable was priced as Sonnet. Each version now has its current API price, including Haiku 5.5's higher price for prompts over 100K tokens. Costs shown for past days change too: usually lower for Opus 5.5 and 5.6, Sonnet 5 and later and Haiku 5.5, higher for Fable, Opus 4.1 and Opus 4 [#70](https://github.com/Lcharvol/Claude-God/pull/70)
+- **1-hour cache writes were priced as 5-minute ones** — they cost 2x the input price, not 1.25x, which makes them dearer on models whose prices did not otherwise change, such as Opus 4.5 to 5 [#70](https://github.com/Lcharvol/Claude-God/pull/70)
+
 ## [2.31.1] - 2026-12-16
 
 ### Fixed

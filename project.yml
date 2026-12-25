@@ -26,8 +26,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lcharvol.claude-god
         PRODUCT_NAME: Claude God
-        MARKETING_VERSION: "2.31.1"
-        CURRENT_PROJECT_VERSION: "66"
+        MARKETING_VERSION: "2.31.2"
+        CURRENT_PROJECT_VERSION: "67"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.9"
         MACOSX_DEPLOYMENT_TARGET: "13.0"
@@ -63,8 +63,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lcharvol.claude-god.widget
         PRODUCT_NAME: ClaudeGodWidget
-        MARKETING_VERSION: "2.31.1"
-        CURRENT_PROJECT_VERSION: "66"
+        MARKETING_VERSION: "2.31.2"
+        CURRENT_PROJECT_VERSION: "67"
         SWIFT_VERSION: "5.9"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         CODE_SIGN_IDENTITY: "-"

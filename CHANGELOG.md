@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.31.4] - 2026-12-30
+
+### Fixed
+- **ChatGPT costs used outdated prices for recent models** — every model newer than GPT-5.2 was priced like GPT-5, and o4-mini and o3-mini like GPT-5 mini. The API-equivalent cost of Codex sessions now uses OpenAI's current price for each model, including the higher rate for requests over 272K input tokens on the models that have one. Costs shown for past days change too [#72](https://github.com/Lcharvol/Claude-God/pull/72)
+
 ## [2.31.3] - 2026-12-25
 
 ### Fixed

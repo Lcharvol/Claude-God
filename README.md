@@ -173,6 +173,9 @@ git tag v2.8.0 && git push origin v2.8.0
 
 ## Changelog
 
+### v2.31.4
+- **Fixed**: ChatGPT costs now use OpenAI's current price for each model, including the higher rate for requests over 272K input tokens — costs shown for past days change too [#72](https://github.com/Lcharvol/Claude-God/pull/72)
+
 ### v2.31.3
 - **Fixed**: The percentage and reset time in the usage ring no longer wrap or get cut off near the limit or at large text sizes [#71](https://github.com/Lcharvol/Claude-God/pull/71)
 
